@@ -259,4 +259,4 @@ kubectl -n argocd delete secret repo-onprem-devops        # the repo connection 
 
 ---
 
-**Next:** Phase 11, Headlamp (Kubernetes dashboard) at `https://vijaygiduthuri.com/headlamp`.
+**Next:** [Phase 11](phase-11-headlamp.md), Headlamp (Kubernetes dashboard) at `https://vijaygiduthuri.com/headlamp`.

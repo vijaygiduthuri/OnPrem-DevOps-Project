@@ -1,0 +1,35 @@
+# Headlamp (Kubernetes dashboard) - Phase 11
+# Chart: headlamp/headlamp 0.46.0 (Headlamp v0.46.0)
+# Install: helm upgrade --install headlamp headlamp/headlamp --version 0.46.0 \
+#            -n headlamp --create-namespace -f helm/platform/headlamp/values.yaml
+#
+# Served at https://vijaygiduthuri.com/headlamp (your IP only).
+# You log in with a ServiceAccount token (k8s/platform/headlamp/admin-user.yaml).
+
+config:
+  baseURL: /headlamp            # Headlamp lives under /headlamp instead of /
+
+# Headlamp itself doesn't need cluster-admin: every user logs in with their own token.
+# (The chart's default would give Headlamp's own ServiceAccount full admin rights.)
+clusterRoleBinding:
+  create: false
+
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  annotations:
+    # your IP only, then /headlamp -> /headlamp/ (k8s/platform/headlamp/add-slash.yaml)
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-admin-allowlist@kubernetescrd,traefik-headlamp-add-slash@kubernetescrd
+  hosts:
+    - host: vijaygiduthuri.com
+      paths:
+        - path: /headlamp
+          type: Prefix
+  # HTTPS: Traefik's default certificate (Phase 5) covers vijaygiduthuri.com
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

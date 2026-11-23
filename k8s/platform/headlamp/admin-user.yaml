@@ -1,0 +1,35 @@
+# A login for Headlamp: ServiceAccount "headlamp-admin" with full admin rights,
+# plus a long-lived token stored in a Secret.
+#   kubectl apply -f k8s/platform/headlamp/admin-user.yaml
+#   kubectl -n headlamp get secret headlamp-admin-token -o jsonpath='{.data.token}' | base64 -d; echo
+#
+# Lab setup: cluster-admin = can see and change everything. For a read-only login,
+# bind the built-in ClusterRole "view" instead.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: headlamp-admin
+  namespace: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: headlamp-admin
+    namespace: headlamp
+---
+# Long-lived token (Kubernetes fills in the token automatically)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: headlamp-admin-token
+  namespace: headlamp
+  annotations:
+    kubernetes.io/service-account.name: headlamp-admin
+type: kubernetes.io/service-account-token
