@@ -521,4 +521,4 @@ Docs: [RKE2](https://docs.rke2.io) · [HA](https://docs.rke2.io/install/ha) · [
 
 ---
 
-**Next:** Phase 4, Traefik ingress and your domain in Cloudflare DNS (guide coming next).
+**Next:** [Phase 4](phase-4-traefik-dns.md), Traefik ingress and your domain in Cloudflare DNS.

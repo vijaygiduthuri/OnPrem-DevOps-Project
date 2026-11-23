@@ -9,7 +9,7 @@ Work through the phases in order. Each one ends with a **Verify** section.
 | 1 | [Application and local testing](phase-1-application.md) | Mini Status Hub with Docker Compose | `http://localhost:8080` | ✅ Done |
 | 2 | [AWS infrastructure with Terraform](phase-2-aws-infra-terraform.md) | VPC, security group, 5 × EC2, Elastic IPs (modular Terraform) | `ssh rke2-master-1` | Ready to test |
 | 3 | [RKE2 cluster: 2 masters, 3 workers](phase-3-rke2-cluster.md) | RKE2 by hand, local-path storage, app via plain manifests | App on `http://<WORKER1_EIP>:30080` | Ready to test |
-| 4 | Traefik + Cloudflare DNS | Traefik (Helm) on worker-1 ports 80/443, IP allowlist for admin UIs, your domain → worker-1 | App on `http://<domain>/` | Files ready, guide next |
+| 4 | [Traefik + Cloudflare DNS](phase-4-traefik-dns.md) | Traefik (Helm) on worker-1 ports 80/443, IP allowlist for admin UIs, your domain → worker-1 | App on `http://<domain>/` | Ready to test |
 | 5 | cert-manager | Let's Encrypt wildcard certificate, HTTP → HTTPS | `https://<domain>` 🔒 | Planned |
 | 6 | Argo CD | GitOps controller, private repo via deploy key | `https://<domain>/argocd` | Planned |
 | 7 | OpenBao + External Secrets | Secrets store (Raft, 3 replicas), Kubernetes auth, secrets synced into the cluster | `https://<domain>/openbao` | Planned |
