@@ -1,0 +1,39 @@
+# Argo CD - Phase 6
+# Chart: argo/argo-cd 10.15.0 (Argo CD v3.6.1)
+# Install: helm upgrade --install argocd argo/argo-cd --version 10.15.0 \
+#            -n argocd --create-namespace -f helm/platform/argocd/values.yaml
+#
+# Served at https://vijaygiduthuri.com/argocd through Traefik:
+#  - Traefik does HTTPS (Phase 5 certificate), so Argo CD itself runs plain HTTP (server.insecure)
+#  - Argo CD lives under the /argocd sub-path (server.rootpath + server.basehref)
+#  - only your IP gets in (admin-allowlist middleware from Phase 4)
+
+global:
+  domain: vijaygiduthuri.com
+
+configs:
+  params:
+    server.insecure: true          # TLS ends at Traefik
+    server.rootpath: /argocd       # serve the UI and API under /argocd
+    server.basehref: /argocd       # links in the UI point to /argocd/...
+  cm:
+    url: https://vijaygiduthuri.com/argocd
+    # Hide the anonymous "admin" account banner etc.: keep defaults otherwise
+    admin.enabled: true
+
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hostname: vijaygiduthuri.com
+    path: /argocd
+    pathType: Prefix
+    tls: false                     # Traefik's default certificate (TLSStore) covers it
+    annotations:
+      traefik.ingress.kubernetes.io/router.middlewares: traefik-admin-allowlist@kubernetescrd
+
+# Not used in this project (no SSO, no notifications) - saves memory.
+dex:
+  enabled: false
+notifications:
+  enabled: false

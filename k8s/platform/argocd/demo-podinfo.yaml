@@ -1,0 +1,27 @@
+# Phase 6 demo: an Argo CD Application that deploys podinfo (a small public example app)
+# straight from its public GitHub repo - no credentials needed.
+#   kubectl apply -f k8s/platform/argocd/demo-podinfo.yaml
+# Delete afterwards (also removes the app it deployed):
+#   kubectl -n argocd delete application podinfo-demo
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: podinfo-demo
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/background   # deleting the Application deletes what it deployed
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/stefanprodan/podinfo
+    targetRevision: 6.17.0     # a release tag
+    path: kustomize            # folder with the Kubernetes files
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: podinfo-demo
+  syncPolicy:
+    automated:
+      prune: true              # delete things removed from git
+      selfHeal: true           # undo manual changes in the cluster
+    syncOptions:
+      - CreateNamespace=true

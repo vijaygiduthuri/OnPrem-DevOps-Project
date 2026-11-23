@@ -225,4 +225,4 @@ SKIP_OPENBAO=1 ./app/scripts/smoke-test.sh https://vijaygiduthuri.com
 
 ---
 
-**Next:** Phase 6, Argo CD at `https://vijaygiduthuri.com/argocd`.
+**Next:** [Phase 6](phase-6-argocd.md), Argo CD at `https://vijaygiduthuri.com/argocd`.
