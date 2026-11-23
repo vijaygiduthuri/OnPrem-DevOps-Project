@@ -147,7 +147,7 @@ SKIP_OPENBAO=1 ./app/scripts/smoke-test.sh http://<domain>
 
 Expected: `RESULT: all checks passed`. Open **http://\<domain\>/** in your browser.
 
-> `https://<domain>` shows a certificate warning for now (Traefik's temporary self-signed certificate). Phase 5 adds a real one.
+> `https://<domain>` shows a certificate warning for now (Traefik's temporary self-signed certificate). [Phase 5](phase-5-cert-manager.md) adds a real one.
 
 ---
 
@@ -169,7 +169,7 @@ Browse to **http://localhost:8080/dashboard/** (the trailing `/` matters). Ctrl-
 |---|---|
 | `helm list -A` | Installed Helm releases |
 | `helm -n traefik get values traefik` | Values in use |
-| `helm upgrade --install traefik traefik/traefik --version 42.3.1 -n traefik -f helm/platform/traefik/values.yaml` | Apply changes to the values file |
+| `helm upgrade --install traefik traefik/traefik --version 42.3.1 -n traefik -f helm/platform/traefik/values.yaml` | Apply changes to the values file (after Phase 5, add `-f helm/platform/traefik/values-https-redirect.yaml`) |
 | `helm -n traefik history traefik` | Release history |
 | `helm -n traefik rollback traefik <REVISION>` | Go back to an earlier version |
 | `helm uninstall traefik -n traefik` | Remove Traefik |
@@ -194,4 +194,4 @@ Browse to **http://localhost:8080/dashboard/** (the trailing `/` matters). Ctrl-
 
 ---
 
-**Next:** Phase 5, HTTPS with cert-manager and Let's Encrypt.
+**Next:** [Phase 5](phase-5-cert-manager.md), HTTPS with cert-manager and Let's Encrypt.

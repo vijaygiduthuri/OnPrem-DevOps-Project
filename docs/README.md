@@ -7,10 +7,10 @@ Work through the phases in order. Each one ends with a **Verify** section.
 | Phase | Guide | What you build | Result | Status |
 |---|---|---|---|---|
 | 1 | [Application and local testing](phase-1-application.md) | Mini Status Hub with Docker Compose | `http://localhost:8080` | ✅ Done |
-| 2 | [AWS infrastructure with Terraform](phase-2-aws-infra-terraform.md) | VPC, security group, 5 × EC2, Elastic IPs (modular Terraform) | `ssh rke2-master-1` | Ready to test |
-| 3 | [RKE2 cluster: 2 masters, 3 workers](phase-3-rke2-cluster.md) | RKE2 by hand, local-path storage, app via plain manifests | App on `http://<WORKER1_EIP>:30080` | Ready to test |
-| 4 | [Traefik + Cloudflare DNS](phase-4-traefik-dns.md) | Traefik (Helm) on worker-1 ports 80/443, IP allowlist for admin UIs, your domain → worker-1 | App on `http://<domain>/` | Ready to test |
-| 5 | cert-manager | Let's Encrypt wildcard certificate, HTTP → HTTPS | `https://<domain>` 🔒 | Planned |
+| 2 | [AWS infrastructure with Terraform](phase-2-aws-infra-terraform.md) | VPC, security group, 5 × EC2, Elastic IPs (modular Terraform) | `ssh rke2-master-1` | ✅ Done |
+| 3 | [RKE2 cluster: 2 masters, 3 workers](phase-3-rke2-cluster.md) | RKE2 by hand, local-path storage, app via plain manifests (optional) | 5 nodes Ready | ✅ Done |
+| 4 | [Traefik + Cloudflare DNS](phase-4-traefik-dns.md) | Traefik (Helm) on worker-1 ports 80/443, IP allowlist for admin UIs, your domain → worker-1 | `http://<domain>` answers | ✅ Done |
+| 5 | [cert-manager](phase-5-cert-manager.md) | Let's Encrypt certificate (HTTP-01, no API token), HTTP → HTTPS | `https://<domain>` 🔒 | Ready to test |
 | 6 | Argo CD | GitOps controller, private repo via deploy key | `https://<domain>/argocd` | Planned |
 | 7 | OpenBao + External Secrets | Secrets store (Raft, 3 replicas), Kubernetes auth, secrets synced into the cluster | `https://<domain>/openbao` | Planned |
 | 8 | Harbor | Private registry, project + robot accounts | `https://harbor.<domain>` (`/harbor` redirects) | Planned |
@@ -45,5 +45,5 @@ Argo CD (watches helm/app/ in the repo) ◄┘ ─► syncs ─► new pods on R
 - **Terraform for the infrastructure, manual RKE2.** The VMs are reproducible and cheap to destroy every night; the cluster install stays hands-on for learning.
 - **Traefik, not ingress-nginx.** ingress-nginx was retired upstream in March 2026. RKE2's own packaged ingress is disabled (`ingress-controller: none`) and Traefik is installed with Helm.
 - **No load balancer.** Traffic enters through Traefik's `hostPort` 80/443 on worker-1, which holds an Elastic IP. MetalLB isn't used: its L2 mode needs ARP, which AWS VPCs don't support.
-- **Public web, private admin.** 80/443 are open to the internet (GitHub-hosted runners push to Harbor, Let's Encrypt validates); admin UIs are restricted to your IP by a Traefik IP allowlist. Every other port is open only to your IP, by the security group.
+- **Public web, private admin.** 80/443 are open to the internet (GitHub-hosted runners push to Harbor, Let's Encrypt checks port 80); admin UIs are restricted to your IP by a Traefik IP allowlist. Every other port is open only to your IP, by the security group.
 - **No secrets in git.** `.env`, `terraform.tfvars`, Terraform state, kubeconfigs, OpenBao unseal keys and tokens are git-ignored; runtime secrets live in OpenBao and GitHub Secrets.

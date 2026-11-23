@@ -1,0 +1,15 @@
+# Phase 5 add-on: redirect every http:// request to https://
+# Use together with values.yaml (keep both -f flags on every later helm upgrade):
+#   helm upgrade --install traefik traefik/traefik --version 42.3.1 -n traefik \
+#     -f helm/platform/traefik/values.yaml -f helm/platform/traefik/values-https-redirect.yaml
+#
+# Certificate renewals still work: Let's Encrypt and cert-manager follow the
+# redirect for the HTTP-01 challenge.
+ports:
+  web:
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
