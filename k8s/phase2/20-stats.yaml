@@ -1,0 +1,104 @@
+# stats: needs to list pods in its namespace, so it gets its own ServiceAccount + Role.
+# OpenBao is not installed until phase 3, so BAO_AUTH=none (config comes from env).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stats
+  namespace: mini-status-hub
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stats-pod-reader
+  namespace: mini-status-hub
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stats-pod-reader
+  namespace: mini-status-hub
+subjects:
+  - kind: ServiceAccount
+    name: stats
+    namespace: mini-status-hub
+roleRef:
+  kind: Role
+  name: stats-pod-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stats
+  namespace: mini-status-hub
+spec:
+  selector:
+    app.kubernetes.io/name: stats
+  ports:
+    - name: http
+      port: 8001
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stats
+  namespace: mini-status-hub
+  labels: &labels
+    app.kubernetes.io/name: stats
+    app.kubernetes.io/component: stats
+    app.kubernetes.io/part-of: mini-status-hub
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: stats
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      serviceAccountName: stats
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: stats
+          image: mini-status-hub/stats:0.1.0
+          imagePullPolicy: IfNotPresent # image is imported into containerd, not pulled
+          ports:
+            - name: http
+              containerPort: 8001
+          env:
+            - name: APP_VERSION
+              value: "0.1.0"
+            - name: DB_HOST
+              value: postgres
+            - name: DB_NAME
+              value: statushub
+            - name: DB_USER
+              value: statushub
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+            - name: BAO_AUTH
+              value: none
+            - name: PROJECT_TITLE
+              value: On-Prem DevOps on AWS (RKE2)
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }

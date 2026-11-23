@@ -1,0 +1,96 @@
+# PostgreSQL as a StatefulSet with a PVC from the local-path StorageClass.
+# Requires the secret "postgres-credentials" (created with kubectl, never committed):
+#   kubectl -n mini-status-hub create secret generic postgres-credentials \
+#     --from-literal=password="$(openssl rand -hex 16)"
+# Two services, the usual StatefulSet pattern:
+#  - postgres-headless: no virtual IP; gives the pod its stable DNS name
+#    (postgres-0.postgres-headless) and is the StatefulSet's serviceName.
+#  - postgres: normal ClusterIP that clients use. Its IP never changes, so clients
+#    don't hit a stale, DNS-cached pod IP after postgres-0 is rescheduled.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-headless
+  namespace: mini-status-hub
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: mini-status-hub
+spec:
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: mini-status-hub
+  labels: &labels
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: mini-status-hub
+spec:
+  serviceName: postgres-headless
+  replicas: 1
+  selector:
+    matchLabels: *labels
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      securityContext:
+        fsGroup: 70 # postgres user in the alpine image
+      containers:
+        - name: postgres
+          image: postgres:16.15-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: statushub
+            - name: POSTGRES_USER
+              value: statushub
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "statushub", "-d", "statushub"]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "statushub", "-d", "statushub"]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 2Gi
