@@ -79,7 +79,7 @@ Created by Terraform in Phase 2 (`terraform-aws/environments/dev/terraform.tfvar
 
 - **Workers are t3.large, not t3.medium,** because Harbor, Argo CD and OpenBao land on them in later phases. Together they need about 6–8 GB.
 - **Ubuntu 24.04 x86 (amd64):** the Phase 1 images are built for amd64, so no Graviton/t4g.
-- **Cost:** about $10/day for the five instances. Stop them when you're not working ([Phase 2: stop and start](phase-2-aws-infra-terraform.md#step-9-stop-start-and-destroy)).
+- **Cost:** about $10/day for the five instances. Stop them when you're not working ([Phase 2: stop and start](phase-2-aws-infra-terraform.md#7-stop--start-save-money)).
 
 ---
 
@@ -113,7 +113,7 @@ Two public IPs come from Terraform. Write them down; the guide calls them:
 | `<MASTER1_EIP>` | `terraform output -raw master1_eip` | |
 | `<WORKER1_EIP>` | `terraform output -raw worker1_eip` | |
 
-If you followed [Phase 2, Step 7](phase-2-aws-infra-terraform.md#step-7-ssh-config-and-first-login), `~/.ssh/config` already has every node, so this works:
+If you followed [Phase 2, step 5](phase-2-aws-infra-terraform.md#5-ssh), `~/.ssh/config` already has every node, so this works:
 
 ```bash
 ssh rke2-master-1
@@ -654,7 +654,7 @@ On master-1 you can see it directly:
 sudo journalctl -u rke2-server -n 30 --no-pager | grep -i -E 'quorum|leader|etcd'
 ```
 
-**Start `rke2-master-2` again** (console, or `aws ec2 start-instances --instance-ids …` with the same ID). etcd regains quorum and kubectl recovers within a minute or two. Its public IP changed (no EIP), so refresh your SSH config as in [Phase 2, Step 9](phase-2-aws-infra-terraform.md#step-9-stop-start-and-destroy).
+**Start `rke2-master-2` again** (console, or `aws ec2 start-instances --instance-ids …` with the same ID). etcd regains quorum and kubectl recovers within a minute or two. Its public IP changed (no EIP), so refresh your SSH config as in [Phase 2, step 7](phase-2-aws-infra-terraform.md#7-stop--start-save-money).
 
 > The lesson: with 2 masters, **either** one failing stops the control plane, so it's twice the failure surface of 1 master. Use 1, 3 or 5 servers.
 
