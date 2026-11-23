@@ -380,7 +380,7 @@ kubectl get storageclass     # local-path (default)
 
 ## 9. Deploy the app (**OPTIONAL**)
 
-> **Optional.** This runs the app on the cluster as a test (via NodePort 30080). The cluster is complete without it, and Phase 9 deploys the app properly with Helm and Argo CD. Skip to Phase 4 if you like. (If you skip it, also skip Phase 4, step 6.)
+> **Optional.** This runs the app on the cluster as a test (via NodePort 30080). The cluster is complete without it, and Phase 10 deploys the app properly with Helm and Argo CD. Skip to Phase 4 if you like. (If you skip it, also skip Phase 4, step 6.)
 
 **Build the images** (laptop, project folder):
 

@@ -136,7 +136,7 @@ kubectl delete -f k8s/platform/traefik/whoami-test.yaml
 
 ## 6. The app on your domain (**OPTIONAL**)
 
-> Only if you deployed the app in Phase 3, step 9. Otherwise skip this step; Phase 9 puts the app on your domain with Helm and Argo CD.
+> Only if you deployed the app in Phase 3, step 9. Otherwise skip this step; Phase 10 puts the app on your domain with Helm and Argo CD.
 
 ```bash
 kubectl apply -f k8s/app-manifests/50-ingress.yaml

@@ -10,15 +10,16 @@ Work through the phases in order. Each one ends with a **Verify** section.
 | 2 | [AWS infrastructure with Terraform](phase-2-aws-infra-terraform.md) | VPC, security group, 5 × EC2, Elastic IPs (modular Terraform) | `ssh rke2-master-1` | ✅ Done |
 | 3 | [RKE2 cluster: 2 masters, 3 workers](phase-3-rke2-cluster.md) | RKE2 by hand, local-path storage, app via plain manifests (optional) | 5 nodes Ready | ✅ Done |
 | 4 | [Traefik + Cloudflare DNS](phase-4-traefik-dns.md) | Traefik (Helm) on worker-1 ports 80/443, IP allowlist for admin UIs, your domain → worker-1 | `http://<domain>` answers | ✅ Done |
-| 5 | [cert-manager](phase-5-cert-manager.md) | Let's Encrypt certificate (HTTP-01, no API token), HTTP → HTTPS | `https://<domain>` 🔒 | Ready to test |
-| 6 | Argo CD | GitOps controller, private repo via deploy key | `https://<domain>/argocd` | Planned |
+| 5 | [cert-manager](phase-5-cert-manager.md) | Let's Encrypt certificate (HTTP-01, no API token), HTTP → HTTPS | `https://<domain>` 🔒 | ✅ Done |
+| 6 | Argo CD | GitOps controller, private repo via deploy key | `https://<domain>/argocd` | Next |
 | 7 | OpenBao + External Secrets | Secrets store (Raft, 3 replicas), Kubernetes auth, secrets synced into the cluster | `https://<domain>/openbao` | Planned |
 | 8 | Harbor | Private registry, project + robot accounts | `https://harbor.<domain>` (`/harbor` redirects) | Planned |
-| 9 | App Helm chart + GitHub Actions + Argo CD | Chart (HPA, NetworkPolicies, postgres StatefulSet, ExternalSecrets); CI builds → pushes to Harbor → bumps the tag; Argo CD syncs | App on `https://<domain>/` | Planned |
-| 10 | Headlamp | Kubernetes dashboard | `https://<domain>/headlamp` | Planned |
-| 11+ | Enhancements | Prometheus/Grafana/Loki, Kyverno, Velero + MinIO, Longhorn, 3rd master | | Later |
+| 9 | GitHub Actions CI + app Helm chart | Chart in `helm/app/` (HPA, NetworkPolicies, postgres StatefulSet, ExternalSecrets); pipeline builds the 3 images → pushes to Harbor → writes the git SHA as each image tag in `helm/app/values.yaml` | Images in Harbor, tag-bump commit in GitHub | Planned |
+| 10 | Deploy the app with Argo CD | Argo CD Application watching `helm/app/`; every new tag is synced automatically | App on `https://<domain>/` | Planned |
+| 11 | Headlamp | Kubernetes dashboard | `https://<domain>/headlamp` | Planned |
+| 12+ | Enhancements | Prometheus/Grafana/Loki, Kyverno, Velero + MinIO, Longhorn, 3rd master | | Later |
 
-## Final URL map (after phase 10)
+## Final URL map (after phase 11)
 
 | URL | Target | Access |
 |---|---|---|
@@ -29,7 +30,7 @@ Work through the phases in order. Each one ends with a **Verify** section.
 | `https://<domain>/openbao` | Redirects to OpenBao's `/ui/` | Your IP only |
 | `https://<domain>/headlamp` | Headlamp | Your IP only |
 
-## CI/CD flow (phase 9)
+## CI/CD flow (phases 9 and 10)
 
 ```
 git push (app/**) ─► GitHub Actions
