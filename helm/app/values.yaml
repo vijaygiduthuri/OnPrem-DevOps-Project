@@ -1,0 +1,68 @@
+# Mini Status Hub - Helm values (Phase 9)
+#
+# The image tags below are written by GitHub Actions (.github/workflows/ci.yaml)
+# after every build: tag = short git commit SHA. Argo CD (Phase 10) deploys them.
+
+image:
+  registry: harbor.vijaygiduthuri.com        # Harbor (Phase 8)
+  project: mini-status-hub                   # Harbor project
+  pullSecret: harbor-pull                    # created from OpenBao by External Secrets
+
+frontend:
+  image:
+    tag: "initial"                           # replaced by CI
+  hpa:
+    minReplicas: 2
+    maxReplicas: 4
+    cpuPercent: 70
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+api:
+  image:
+    tag: "initial"                           # replaced by CI
+  hpa:
+    minReplicas: 2
+    maxReplicas: 4
+    cpuPercent: 70
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+stats:
+  image:
+    tag: "initial"                           # replaced by CI
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+postgres:
+  image: postgres:16.15-alpine
+  storage: 2Gi
+  storageClass: ""                           # "" = cluster default (local-path)
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+# Public address (Traefik + the Phase 5 certificate)
+ingress:
+  className: traefik
+  host: vijaygiduthuri.com
+
+# OpenBao (Phase 7): stats logs in with its ServiceAccount (role "stats")
+openbao:
+  address: http://openbao-active.openbao.svc:8200
+  role: stats
+  kvMount: secret
+  configPath: mini-status-hub/config
+
+# External Secrets (Phase 7): copy secrets from OpenBao into Kubernetes Secrets
+externalSecrets:
+  store: openbao                             # ClusterSecretStore
+  postgresKey: mini-status-hub/postgres      # field: password
+  harborPullKey: mini-status-hub/harbor-pull # fields: username, password
+
+networkPolicies:
+  enabled: true

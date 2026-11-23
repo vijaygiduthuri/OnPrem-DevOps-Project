@@ -1,0 +1,6 @@
+apiVersion: v2
+name: mini-status-hub
+description: Mini Status Hub - frontend (nginx), api and stats (FastAPI), PostgreSQL. Secrets from OpenBao via External Secrets.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

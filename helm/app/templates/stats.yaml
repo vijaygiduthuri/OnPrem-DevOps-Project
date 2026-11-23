@@ -1,0 +1,123 @@
+# stats: reads config from OpenBao (Kubernetes login as ServiceAccount "stats"),
+# counts visitors in PostgreSQL, and lists the app's pods (needs read access to pods).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stats                     # must match the OpenBao role "stats" (Phase 7)
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stats-pod-reader
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stats-pod-reader
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: stats
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: stats-pod-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stats
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "msh.selector" (list . "stats") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8001
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stats
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+    {{- include "msh.selector" (list . "stats") | nindent 4 }}
+    app.kubernetes.io/component: stats
+spec:
+  replicas: {{ .Values.stats.replicas }}
+  selector:
+    matchLabels:
+      {{- include "msh.selector" (list . "stats") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "msh.labels" . | nindent 8 }}
+        {{- include "msh.selector" (list . "stats") | nindent 8 }}
+        app.kubernetes.io/component: stats
+    spec:
+      serviceAccountName: stats
+      imagePullSecrets:
+        - name: {{ .Values.image.pullSecret }}
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: stats
+          image: {{ include "msh.image" (list . "stats") }}
+          ports:
+            - name: http
+              containerPort: 8001
+          env:
+            - name: APP_VERSION
+              value: {{ .Values.stats.image.tag | quote }}
+            - name: DB_HOST
+              value: postgres
+            - name: DB_NAME
+              value: statushub
+            - name: DB_USER
+              value: statushub
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+            - name: BAO_AUTH
+              value: kubernetes
+            - name: BAO_ADDR
+              value: {{ .Values.openbao.address | quote }}
+            - name: BAO_ROLE
+              value: {{ .Values.openbao.role | quote }}
+            - name: BAO_KV_MOUNT
+              value: {{ .Values.openbao.kvMount | quote }}
+            - name: BAO_SECRET_PATH
+              value: {{ .Values.openbao.configPath | quote }}
+            - name: POD_LABEL_SELECTOR
+              value: app.kubernetes.io/part-of=mini-status-hub
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.stats.resources | nindent 12 }}
+          securityContext:
+            {{- include "msh.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -21,8 +21,10 @@ terraform-aws/      AWS infrastructure: modules (vpc, security-groups, key-pair,
                     and environments/dev with all the values
 k8s/app-manifests/  Plain manifests to run the app on RKE2 before the Helm chart exists
 k8s/platform/       Cluster-wide objects (Traefik allowlist, test routes, ...)
-helm/platform/      Helm values for each platform component (Traefik, ...)
+helm/platform/      Helm values for each platform component (Traefik, cert-manager, Argo CD, OpenBao, ...)
+helm/app/           Helm chart of Mini Status Hub (deployed by Argo CD)
+.github/workflows/  GitHub Actions CI: build images, push to Harbor, update the chart's image tags
 docs/               One guide per phase - start at docs/README.md
 ```
 
-More folders (`helm/app/`, `argocd/`, `.github/workflows/`) are added as the phases progress.
+More folders (`argocd/`) are added as the phases progress.

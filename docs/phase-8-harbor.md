@@ -252,4 +252,4 @@ From your phone on mobile data: `https://harbor.vijaygiduthuri.com` shows **404*
 
 ---
 
-**Next:** Phase 9, GitHub Actions builds the app images and pushes them to Harbor.
+**Next:** [Phase 9](phase-9-ci-github-actions.md), GitHub Actions builds the app images and pushes them to Harbor.

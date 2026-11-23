@@ -1,0 +1,99 @@
+# CI for Mini Status Hub (Phase 9)
+#
+# On every push to main that changes app/:
+#   1. build the 3 images (frontend, api, stats) in parallel
+#   2. push them to Harbor:  harbor.vijaygiduthuri.com/mini-status-hub/<service>:<short git sha>
+#   3. write that tag into helm/app/values.yaml and commit it -> Argo CD deploys it (Phase 10)
+#
+# Needs two repository secrets (Settings -> Secrets and variables -> Actions):
+#   HARBOR_USERNAME = robot$mini-status-hub+ci
+#   HARBOR_PASSWORD = the ci robot's secret
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/ci.yaml"
+  workflow_dispatch:            # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write               # to commit the new image tags
+
+concurrency:                    # one run at a time, so tag commits never collide
+  group: ci-main
+  cancel-in-progress: false
+
+env:
+  REGISTRY: harbor.vijaygiduthuri.com
+  PROJECT: mini-status-hub
+
+jobs:
+  build:
+    name: build ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [frontend, api, stats]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Image tag = short commit SHA
+        id: tag
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Harbor
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: app/${{ matrix.service }}
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ matrix.service }}:${{ steps.tag.outputs.tag }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  update-tags:
+    name: update image tags in helm/app/values.yaml
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Write the new tag for every image
+        run: |
+          TAG="${GITHUB_SHA::7}"
+          # Replace only the three image "tag:" lines (keeps the file's comments and layout)
+          sed -i -E "s/^(    tag: )\"[^\"]*\"/\1\"${TAG}\"/" helm/app/values.yaml
+          # Check: all three tags must now be the new SHA
+          for svc in frontend api stats; do
+            test "$(yq ".${svc}.image.tag" helm/app/values.yaml)" = "${TAG}"
+          done
+          git diff helm/app/values.yaml
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add helm/app/values.yaml
+          if git diff --cached --quiet; then
+            echo "Tags already up to date"; exit 0
+          fi
+          git commit -m "ci: deploy images ${GITHUB_SHA::7}"
+          # main may have moved while we were building: rebase and retry
+          for _ in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1

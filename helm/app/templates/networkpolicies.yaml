@@ -1,0 +1,102 @@
+{{- if .Values.networkPolicies.enabled }}
+# Who may connect to whom (incoming traffic). Everything not listed is blocked.
+#
+#   Traefik ──► frontend, api
+#   frontend ──► api        (nginx also proxies /api)
+#   api ──► stats
+#   stats ──► postgres
+#
+# 1. Block all incoming traffic to the app's pods by default
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+# 2. Traefik -> frontend
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-traefik-to-frontend
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "msh.selector" (list . "frontend") | nindent 6 }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - port: 8080
+---
+# 3. Traefik and frontend -> api
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-api
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "msh.selector" (list . "api") | nindent 6 }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+        - podSelector:
+            matchLabels:
+              {{- include "msh.selector" (list . "frontend") | nindent 14 }}
+      ports:
+        - port: 8000
+---
+# 4. api -> stats
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-to-stats
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "msh.selector" (list . "stats") | nindent 6 }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "msh.selector" (list . "api") | nindent 14 }}
+      ports:
+        - port: 8001
+---
+# 5. stats -> postgres
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-stats-to-postgres
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "msh.selector" (list . "postgres") | nindent 6 }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "msh.selector" (list . "stats") | nindent 14 }}
+      ports:
+        - port: 5432
+{{- end }}

@@ -1,0 +1,29 @@
+# https://vijaygiduthuri.com/      -> frontend
+# https://vijaygiduthuri.com/api/  -> api
+# HTTPS uses Traefik's default certificate (Phase 5). Public (no allowlist).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mini-status-hub
+  labels:
+    {{- include "msh.labels" . | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
