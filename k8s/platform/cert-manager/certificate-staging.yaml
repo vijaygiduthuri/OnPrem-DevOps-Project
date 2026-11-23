@@ -1,6 +1,6 @@
 # TEST certificate from Let's Encrypt staging (browsers don't trust it).
 # Proves the HTTP-01 challenge works before asking for the real one.
-# Apply with your domain:  sed "s/<DOMAIN>/$DOMAIN/" k8s/platform/cert-manager/certificate-staging.yaml | kubectl apply -f -
+# Apply: kubectl apply -f k8s/platform/cert-manager/certificate-staging.yaml
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -12,4 +12,4 @@ spec:
     name: letsencrypt-staging
     kind: ClusterIssuer
   dnsNames:
-    - <DOMAIN>
+    - vijaygiduthuri.com

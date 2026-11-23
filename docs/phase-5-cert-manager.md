@@ -5,22 +5,21 @@ Get a free, trusted certificate for your domain, so the site opens with 🔒 **h
 **Versions:** cert-manager `v1.21.3` · Let's Encrypt · Traefik chart `42.3.1`
 
 ```
-cert-manager ──asks──► Let's Encrypt: "certificate for <domain>?"
-Let's Encrypt ──checks──► http://<domain>/.well-known/acme-challenge/...  (served via Traefik)
+cert-manager ──asks──► Let's Encrypt: "certificate for vijaygiduthuri.com?"
+Let's Encrypt ──checks──► http://vijaygiduthuri.com/.well-known/acme-challenge/...  (served via Traefik)
 Let's Encrypt ──issues──► certificate ──stored as secret──► Traefik uses it for every https:// route
 ```
 
 **How Let's Encrypt checks you own the domain (HTTP-01):** it downloads a temporary file from your domain over port 80. No Cloudflare API token needed.
 
-**Result:** `https://<domain>` with a valid certificate, renewed automatically, and `http://` redirects to `https://`.
+**Result:** `https://vijaygiduthuri.com` with a valid certificate, renewed automatically, and `http://` redirects to `https://`.
 
-You need: [Phase 4](phase-4-traefik-dns.md) done (Traefik answering on `http://<domain>`).
+You need: [Phase 4](phase-4-traefik-dns.md) done (Traefik answering on `http://vijaygiduthuri.com`).
 
-Set your domain once in the terminal (all commands below use it):
+Domain used in this guide and in the files: **vijaygiduthuri.com**. Check Traefik answers:
 
 ```bash
-DOMAIN=vijaygiduthuri.com          # your domain
-curl -s -o /dev/null -w '%{http_code}\n' http://$DOMAIN/      # 404 = Traefik answering (good)
+curl -s -o /dev/null -w '%{http_code}\n' http://vijaygiduthuri.com/      # 404 = Traefik answering (good)
 ```
 
 ---
@@ -72,7 +71,7 @@ letsencrypt-staging   True
 Always test with staging first, so a mistake doesn't hit the real limits.
 
 ```bash
-sed "s/<DOMAIN>/$DOMAIN/" k8s/platform/cert-manager/certificate-staging.yaml | kubectl apply -f -
+kubectl apply -f k8s/platform/cert-manager/certificate-staging.yaml
 kubectl -n traefik wait --for=condition=Ready certificate/domain-staging --timeout=180s
 ```
 
@@ -99,7 +98,7 @@ kubectl -n traefik delete secret domain-staging-tls
 ## 4. Get the real certificate
 
 ```bash
-sed "s/<DOMAIN>/$DOMAIN/" k8s/platform/cert-manager/certificate.yaml | kubectl apply -f -
+kubectl apply -f k8s/platform/cert-manager/certificate.yaml
 kubectl -n traefik wait --for=condition=Ready certificate/domain --timeout=180s
 kubectl -n traefik get certificate
 ```
@@ -124,7 +123,7 @@ kubectl apply -f k8s/platform/traefik/tlsstore-default.yaml
 Check (wait ~10 seconds):
 
 ```bash
-echo | openssl s_client -connect $DOMAIN:443 -servername $DOMAIN 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+echo | openssl s_client -connect vijaygiduthuri.com:443 -servername vijaygiduthuri.com 2>/dev/null | openssl x509 -noout -subject -issuer -dates
 ```
 
 Expected:
@@ -136,7 +135,7 @@ notBefore=...
 notAfter=...              (about 90 days from today; renewed automatically)
 ```
 
-Open **https://\<domain\>** in your browser: 🔒, no warning. (The page shows 404 until an app is deployed; that's fine.)
+Open **https://vijaygiduthuri.com** in your browser: 🔒, no warning. (The page shows 404 until an app is deployed; that's fine.)
 
 ---
 
@@ -155,7 +154,7 @@ kubectl -n traefik rollout status deploy/traefik
 Check:
 
 ```bash
-curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}\n' http://$DOMAIN/
+curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}\n' http://vijaygiduthuri.com/
 # 301 -> https://vijaygiduthuri.com/
 ```
 
@@ -171,14 +170,14 @@ Renewals still work with the redirect: Let's Encrypt follows it for the challeng
 kubectl -n cert-manager get pods                       # 3 Running
 kubectl get clusterissuer                              # both True
 kubectl -n traefik get certificate                     # domain   True
-curl -sI https://$DOMAIN/ | head -1                    # HTTP/2 404  (valid TLS, no app yet)
-curl -s -o /dev/null -w '%{http_code}\n' http://$DOMAIN/   # 301
+curl -sI https://vijaygiduthuri.com/ | head -1                    # HTTP/2 404  (valid TLS, no app yet)
+curl -s -o /dev/null -w '%{http_code}\n' http://vijaygiduthuri.com/   # 301
 ```
 
 If you deployed the optional app (Phase 3 step 9 + Phase 4 step 6):
 
 ```bash
-SKIP_OPENBAO=1 ./app/scripts/smoke-test.sh https://$DOMAIN
+SKIP_OPENBAO=1 ./app/scripts/smoke-test.sh https://vijaygiduthuri.com
 ```
 
 ---
@@ -194,7 +193,7 @@ SKIP_OPENBAO=1 ./app/scripts/smoke-test.sh https://$DOMAIN
 | `kubectl -n cert-manager logs deploy/cert-manager -f` | cert-manager logs |
 | `kubectl get clusterissuer` | Issuers ready? |
 | `kubectl -n traefik delete secret domain-tls` | Force a new certificate (cert-manager re-issues it) |
-| `echo \| openssl s_client -connect $DOMAIN:443 -servername $DOMAIN 2>/dev/null \| openssl x509 -noout -issuer -dates` | Which certificate the site serves |
+| `echo \| openssl s_client -connect vijaygiduthuri.com:443 -servername vijaygiduthuri.com 2>/dev/null \| openssl x509 -noout -issuer -dates` | Which certificate the site serves |
 
 ---
 
@@ -203,8 +202,8 @@ SKIP_OPENBAO=1 ./app/scripts/smoke-test.sh https://$DOMAIN
 | Problem | Check | Usual fix |
 |---|---|---|
 | Certificate stays `False` | `kubectl describe challenge -A` | Read the `Reason` line, then below |
-| Challenge: `connection refused` / `timeout` | `curl http://$DOMAIN/.well-known/acme-challenge/x` from your laptop | Port 80 not reachable: check Traefik pod is Running on worker-1, security group allows 80 from `0.0.0.0/0` |
-| Challenge: wrong IP / `NXDOMAIN` | `dig +short $DOMAIN @8.8.8.8` | DNS must point to `<WORKER1_EIP>`, **DNS only** (grey cloud) |
+| Challenge: `connection refused` / `timeout` | `curl http://vijaygiduthuri.com/.well-known/acme-challenge/x` from your laptop | Port 80 not reachable: check Traefik pod is Running on worker-1, security group allows 80 from `0.0.0.0/0` |
+| Challenge: wrong IP / `NXDOMAIN` | `dig +short vijaygiduthuri.com @8.8.8.8` | DNS must point to `<WORKER1_EIP>`, **DNS only** (grey cloud) |
 | Challenge: `403` / `404` | `kubectl -n traefik get ingress` (a `cm-acme-http-solver-...` ingress must exist while pending) | Ingress class must be `traefik`; re-apply `cluster-issuers.yaml` |
 | `too many certificates already issued` | — | Let's Encrypt limit (5 per week per name): wait, and test with staging |
 | Browser still shows "TRAEFIK DEFAULT CERT" | `kubectl -n traefik get tlsstore default` | Apply `tlsstore-default.yaml`; secret `domain-tls` must exist in `traefik` |
@@ -220,10 +219,10 @@ SKIP_OPENBAO=1 ./app/scripts/smoke-test.sh https://$DOMAIN
 | `helm/platform/cert-manager/values.yaml` | cert-manager settings (installs its CRDs) |
 | `k8s/platform/cert-manager/cluster-issuers.yaml` | Let's Encrypt staging + production, HTTP-01 via Traefik |
 | `k8s/platform/cert-manager/certificate-staging.yaml` | Test certificate |
-| `k8s/platform/cert-manager/certificate.yaml` | Real certificate for `<DOMAIN>` |
+| `k8s/platform/cert-manager/certificate.yaml` | Real certificate for `vijaygiduthuri.com` |
 | `k8s/platform/traefik/tlsstore-default.yaml` | Traefik's default certificate = the real one |
 | `helm/platform/traefik/values-https-redirect.yaml` | http → https redirect |
 
 ---
 
-**Next:** Phase 6, Argo CD at `https://<domain>/argocd`.
+**Next:** Phase 6, Argo CD at `https://vijaygiduthuri.com/argocd`.

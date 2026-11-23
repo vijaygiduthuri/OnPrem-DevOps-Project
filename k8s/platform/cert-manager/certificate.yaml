@@ -1,6 +1,6 @@
-# REAL certificate for your domain from Let's Encrypt (renewed automatically ~30 days before expiry).
+# REAL certificate for vijaygiduthuri.com from Let's Encrypt (renewed automatically ~30 days before expiry).
 # Stored in the traefik namespace so Traefik can use it as its default certificate (tlsstore-default.yaml).
-# Apply with your domain:  sed "s/<DOMAIN>/$DOMAIN/" k8s/platform/cert-manager/certificate.yaml | kubectl apply -f -
+# Apply: kubectl apply -f k8s/platform/cert-manager/certificate.yaml
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -12,4 +12,4 @@ spec:
     name: letsencrypt-prod
     kind: ClusterIssuer
   dnsNames:
-    - <DOMAIN>
+    - vijaygiduthuri.com
