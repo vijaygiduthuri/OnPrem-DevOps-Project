@@ -153,9 +153,44 @@ sudo cat /var/lib/rancher/rke2/server/node-token     # starts with K10... treat 
 
 ---
 
+## Open a terminal for each node
+
+Your SSH config (Phase 2) already knows all five nodes. Open 5 terminals:
+
+| Terminal | Command | Node |
+|---|---|---|
+| 1 | `ssh rke2-master-1` | master-1 |
+| 2 | `ssh rke2-master-2` | master-2 |
+| 3 | `ssh rke2-worker-1` | worker-1 |
+| 4 | `ssh rke2-worker-2` | worker-2 |
+| 5 | `ssh rke2-worker-3` | worker-3 |
+
+The prompt shows where you are, for example `ubuntu@rke2-worker-2:~$`.
+
+If a short name stops working, use the key and the public IP (from `terraform output nodes`):
+
+```bash
+ssh -i ~/.ssh/onprem-rke2 ubuntu@<MASTER2_PUBLIC_IP>      # master-2
+ssh -i ~/.ssh/onprem-rke2 ubuntu@<WORKER1_EIP>            # worker-1
+ssh -i ~/.ssh/onprem-rke2 ubuntu@<WORKER2_PUBLIC_IP>      # worker-2
+ssh -i ~/.ssh/onprem-rke2 ubuntu@<WORKER3_PUBLIC_IP>      # worker-3
+```
+
+> master-2, worker-2 and worker-3 get new public IPs after a stop/start. Refresh with [Phase 2, step 7](phase-2-aws-infra-terraform.md#7-stop--start-save-money).
+
+---
+
 ## 3. Join master-2
 
-On **rke2-master-2**: same as master-1, plus `server` and `token` (paste your token):
+On **rke2-master-2**: same as master-1, plus `server` and `token`.
+
+First put the token (from Step 2) in a variable. Keep the single quotes:
+
+```bash
+NODE_TOKEN='K10...paste-the-whole-token...'
+```
+
+Then:
 
 ```bash
 curl -sfL https://get.rke2.io | sudo INSTALL_RKE2_VERSION=v1.36.4+rke2r1 sh -
@@ -163,7 +198,7 @@ curl -sfL https://get.rke2.io | sudo INSTALL_RKE2_VERSION=v1.36.4+rke2r1 sh -
 sudo mkdir -p /etc/rancher/rke2
 sudo tee /etc/rancher/rke2/config.yaml <<EOF
 server: https://10.10.1.11:9345
-token: <NODE_TOKEN>
+token: ${NODE_TOKEN}
 node-name: rke2-master-2
 write-kubeconfig-mode: "0644"
 tls-san:
@@ -179,6 +214,8 @@ node-taint:
 etcd-snapshot-schedule-cron: "0 */6 * * *"
 etcd-snapshot-retention: 10
 EOF
+
+sudo grep '^token:' /etc/rancher/rke2/config.yaml      # must start with "token: K10"
 
 sudo systemctl enable --now rke2-server.service
 sudo journalctl -u rke2-server -f
@@ -201,15 +238,19 @@ kubectl get nodes
 On **each worker**, one at a time. Change `node-name` each time:
 
 ```bash
+NODE_TOKEN='K10...paste-the-whole-token...'
+
 # Install RKE2 agent (agent = worker)
 curl -sfL https://get.rke2.io | sudo INSTALL_RKE2_TYPE="agent" INSTALL_RKE2_VERSION=v1.36.4+rke2r1 sh -
 
 sudo mkdir -p /etc/rancher/rke2
 sudo tee /etc/rancher/rke2/config.yaml <<EOF
 server: https://10.10.1.11:9345
-token: <NODE_TOKEN>
+token: ${NODE_TOKEN}
 node-name: rke2-worker-1
 EOF
+
+sudo grep '^token:' /etc/rancher/rke2/config.yaml      # must start with "token: K10"
 
 sudo systemctl enable --now rke2-agent.service
 sudo journalctl -u rke2-agent -f
@@ -337,7 +378,9 @@ kubectl get storageclass     # local-path (default)
 
 ---
 
-## 9. Deploy the app
+## 9. Deploy the app (**OPTIONAL**)
+
+> **Optional.** This runs the app on the cluster as a test (via NodePort 30080). The cluster is complete without it, and Phase 9 deploys the app properly with Helm and Argo CD. Skip to Phase 4 if you like. (If you skip it, also skip Phase 4, step 6.)
 
 **Build the images** (laptop, project folder):
 
@@ -395,7 +438,7 @@ kubectl -n mini-status-hub delete pod postgres-0                          # visi
 
 ---
 
-## 10. Why 2 masters is not enough (optional demo)
+## 10. Why 2 masters is not enough (**OPTIONAL** demo)
 
 ```bash
 # terminal 1 (laptop): watch the cluster
@@ -486,7 +529,7 @@ sudo systemctl start rke2-server
 
 | Problem | Check | Usual fix |
 |---|---|---|
-| Node never joins | `sudo journalctl -u rke2-agent -n 50` | Wrong token or IP in `config.yaml` |
+| `not authorized` / node never joins | `sudo grep '^token:' /etc/rancher/rke2/config.yaml` | Token not pasted (still `<NODE_TOKEN>`): set it, `sudo systemctl restart rke2-server` (or `rke2-agent`) |
 | `connection refused` on join | `nc -zv 10.10.1.11 9345` | rke2-server on master-1 not running yet |
 | master-2 won't join | compare both `config.yaml` | `cni` / `ingress-controller` must match |
 | Node `NotReady` | `kubectl describe node <node>` | Network plugin problem: check canal pods |
