@@ -44,9 +44,13 @@ ingressClass:
 providers:
   kubernetesIngress:
     enabled: true
-    # No LoadBalancer IP to publish into Ingress status.
+    # No LoadBalancer IP to publish into Ingress status...
     publishedService:
       enabled: false
+    # ...so publish the public hostname instead. Argo CD (Phase 10) treats an Ingress
+    # as Healthy only when its status has an address.
+    ingressEndpoint:
+      hostname: vijaygiduthuri.com
   kubernetesCRD:
     enabled: true
     # IngressRoutes in other namespaces (argocd, openbao, ...) reference the shared

@@ -148,4 +148,4 @@ Or in the UI: **Projects → mini-status-hub → Repositories**.
 
 ---
 
-**Next:** Phase 10, Argo CD deploys the chart from your private repo, and every new pipeline run updates the live app.
+**Next:** [Phase 10](phase-10-argocd-deploy-app.md), Argo CD deploys the chart from your private repo, and every new pipeline run updates the live app.
