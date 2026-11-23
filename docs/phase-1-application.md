@@ -120,7 +120,7 @@ RESULT: all checks passed
 
 Then open **http://localhost:8080** in a browser. All cards except Kubernetes should be green. Kubernetes stays amber until phase 2.
 
-## Step 4: Demo checks (good for the video)
+## Step 4: Demo checks
 
 **The data survives a database restart** (this is why postgres becomes a StatefulSet with a PVC later):
 ```bash
