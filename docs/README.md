@@ -16,7 +16,7 @@ Work through the phases in order. Each one ends with a **Verify** section.
 | 8 | [Harbor](phase-8-harbor.md) | Private registry (login admin / Admin@12345), project `mini-status-hub`, robots `ci` (push) and `pull`; registry public, UI your IP only | `https://harbor.<domain>` (`/harbor` redirects) | ✅ Done |
 | 9 | [GitHub Actions CI + app Helm chart](phase-9-ci-github-actions.md) | Chart in `helm/app/` (HPA, NetworkPolicies, postgres StatefulSet, ExternalSecrets, read-only containers); pipeline builds the 3 images → pushes to Harbor → writes the git SHA as each image tag in `helm/app/values.yaml` | Images in Harbor, tag-bump commit in GitHub | ✅ Done |
 | 10 | [Deploy the app with Argo CD](phase-10-argocd-deploy-app.md) | GitHub token as a repo Secret, Argo CD Application for `helm/app/` (auto-sync, self-heal); every pipeline run goes live | App on `https://<domain>/` | ✅ Done |
-| 11 | [Headlamp](phase-11-headlamp.md) | Kubernetes dashboard (your IP only), ServiceAccount token login, Headlamp itself without admin rights | `https://<domain>/headlamp` | Ready to test |
+| 11 | [Headlamp](phase-11-headlamp.md) | Kubernetes dashboard (your IP only), ServiceAccount token login, Headlamp itself without admin rights | `https://<domain>/headlamp` | ✅ Done |
 | 12+ | Enhancements | Prometheus/Grafana/Loki, Kyverno, Velero + MinIO, Longhorn, 3rd master | | Later |
 
 ## Final URL map (after phase 11)
