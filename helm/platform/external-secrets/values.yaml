@@ -1,0 +1,31 @@
+# External Secrets Operator - Phase 7
+# Chart: external-secrets/external-secrets 2.14.0
+# Install: helm upgrade --install external-secrets external-secrets/external-secrets --version 2.14.0 \
+#            -n external-secrets --create-namespace -f helm/platform/external-secrets/values.yaml
+#
+# Copies secrets from OpenBao into normal Kubernetes Secrets (ExternalSecret -> Secret).
+
+installCRDs: true
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+webhook:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+certController:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

@@ -173,4 +173,4 @@ curl -s -o /dev/null -w '%{http_code}\n' http://vijaygiduthuri.com/argocd/     #
 
 ---
 
-**Next:** Phase 7, OpenBao (secrets) at `https://vijaygiduthuri.com/openbao`.
+**Next:** [Phase 7](phase-7-openbao.md), OpenBao (secrets) at `https://vijaygiduthuri.com/openbao`.

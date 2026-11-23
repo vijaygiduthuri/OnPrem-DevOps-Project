@@ -11,8 +11,8 @@ Work through the phases in order. Each one ends with a **Verify** section.
 | 3 | [RKE2 cluster: 2 masters, 3 workers](phase-3-rke2-cluster.md) | RKE2 by hand, local-path storage, app via plain manifests (optional) | 5 nodes Ready | ✅ Done |
 | 4 | [Traefik + Cloudflare DNS](phase-4-traefik-dns.md) | Traefik (Helm) on worker-1 ports 80/443, IP allowlist for admin UIs, your domain → worker-1 | `http://<domain>` answers | ✅ Done |
 | 5 | [cert-manager](phase-5-cert-manager.md) | Let's Encrypt certificate (HTTP-01, no API token), HTTP → HTTPS | `https://<domain>` 🔒 | ✅ Done |
-| 6 | [Argo CD](phase-6-argocd.md) | GitOps controller at `/argocd` (your IP only), CLI, demo app from a public repo | `https://<domain>/argocd` | Ready to test |
-| 7 | OpenBao + External Secrets | Secrets store (Raft, 3 replicas), Kubernetes auth, secrets synced into the cluster | `https://<domain>/openbao` | Planned |
+| 6 | [Argo CD](phase-6-argocd.md) | GitOps controller at `/argocd` (your IP only), login admin / admin@123, CLI, demo app | `https://<domain>/argocd` | ✅ Done |
+| 7 | [OpenBao + External Secrets](phase-7-openbao.md) | Secrets store (Raft, 3 pods), unseal keys, app secrets, Kubernetes auth, External Secrets sync | `https://<domain>/openbao` | Ready to test |
 | 8 | Harbor | Private registry, project + robot accounts | `https://harbor.<domain>` (`/harbor` redirects) | Planned |
 | 9 | GitHub Actions CI + app Helm chart | Chart in `helm/app/` (HPA, NetworkPolicies, postgres StatefulSet, ExternalSecrets); pipeline builds the 3 images → pushes to Harbor → writes the git SHA as each image tag in `helm/app/values.yaml` | Images in Harbor, tag-bump commit in GitHub | Planned |
 | 10 | Deploy the app with Argo CD | Argo CD Application watching `helm/app/`; every new tag is synced automatically | App on `https://<domain>/` | Planned |

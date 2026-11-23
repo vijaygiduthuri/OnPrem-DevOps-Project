@@ -1,0 +1,60 @@
+# OpenBao (secrets store) - Phase 7
+# Chart: openbao/openbao 0.30.6 (OpenBao v2.7.2)
+# Install: helm upgrade --install openbao openbao/openbao --version 0.30.6 \
+#            -n openbao --create-namespace -f helm/platform/openbao/values.yaml
+#
+# 3 OpenBao servers (one per worker) sharing data with Raft. TLS ends at Traefik,
+# so OpenBao listens on plain HTTP inside the cluster (tls_disable).
+
+# Not used: apps get secrets via External Secrets or the OpenBao API.
+injector:
+  enabled: false
+
+server:
+  # Start all 3 pods at once. (Default "OrderedReady" waits for each pod to be
+  # Ready, and a sealed OpenBao is never Ready - so pods 1 and 2 wouldn't appear
+  # until pod 0 is unsealed.)
+  podManagementPolicy: Parallel
+
+  dataStorage:
+    enabled: true
+    size: 2Gi              # on the default StorageClass (local-path)
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+  ha:
+    enabled: true
+    replicas: 3
+    raft:
+      enabled: true
+      setNodeId: true      # node id = pod name (openbao-0, -1, -2)
+      config: |
+        ui = true
+
+        listener "tcp" {
+          tls_disable     = 1
+          address         = "[::]:8200"
+          cluster_address = "[::]:8201"
+        }
+
+        storage "raft" {
+          path = "/openbao/data"
+
+          # openbao-1 and openbao-2 join openbao-0 automatically when they are unsealed
+          retry_join {
+            leader_api_addr = "http://openbao-0.openbao-internal:8200"
+          }
+          retry_join {
+            leader_api_addr = "http://openbao-1.openbao-internal:8200"
+          }
+          retry_join {
+            leader_api_addr = "http://openbao-2.openbao-internal:8200"
+          }
+        }
+
+        service_registration "kubernetes" {}
