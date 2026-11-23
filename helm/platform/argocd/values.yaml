@@ -18,8 +18,14 @@ configs:
     server.basehref: /argocd       # links in the UI point to /argocd/...
   cm:
     url: https://vijaygiduthuri.com/argocd
-    # Hide the anonymous "admin" account banner etc.: keep defaults otherwise
     admin.enabled: true
+  secret:
+    # Fixed admin password: admin / admin@123 (lab only - /argocd is reachable from your IP only).
+    # Argo CD stores a bcrypt hash, not the password. To use another password:
+    #   argocd account bcrypt --password '<new-password>'   -> paste the output here
+    argocdServerAdminPassword: "$2a$10$eHYO77KiikEAixw.nABpT.6bBpu/Xs1QCCa6R2yKn9J9jRZ2xiMYa"
+    # Fixed timestamp, so a later helm upgrade doesn't log everyone out.
+    argocdServerAdminPasswordMtime: "2026-11-23T00:00:00Z"
 
 server:
   ingress:

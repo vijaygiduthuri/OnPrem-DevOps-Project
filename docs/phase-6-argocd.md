@@ -11,7 +11,7 @@ Git repo  ◄──── Argo CD reads ─────────────�
           ────► deploys into the cluster, and fixes anything changed by hand
 ```
 
-**Result:** Argo CD UI at `https://vijaygiduthuri.com/argocd` (only from your IP), CLI logged in, and a demo app deployed from Git.
+**Result:** Argo CD UI at `https://vijaygiduthuri.com/argocd` (only from your IP), login **admin / admin@123**, CLI logged in, and a demo app deployed from Git.
 
 You need: [Phase 5](phase-5-cert-manager.md) done (🔒 on `https://vijaygiduthuri.com`).
 
@@ -45,6 +45,7 @@ Expected (about 2 minutes): 5 pods `Running` (+ 1 `Completed` setup job), and an
 | `server.insecure: true` | Argo CD speaks plain HTTP inside the cluster; Traefik does HTTPS |
 | `server.rootpath` / `server.basehref: /argocd` | Argo CD lives under `/argocd` instead of `/` |
 | `url: https://vijaygiduthuri.com/argocd` | Its public address |
+| `argocdServerAdminPassword` | Fixed login **admin / admin@123** (stored as a bcrypt hash, not the password) |
 | `ingress` + `traefik-admin-allowlist` | Route `/argocd` through Traefik, only your IP gets in |
 | `dex` / `notifications: false` | Login provider and notifications are not needed: saves memory |
 
@@ -52,13 +53,13 @@ Expected (about 2 minutes): 5 pods `Running` (+ 1 `Completed` setup job), and an
 
 ## 2. Open the UI and log in
 
-Get the first admin password:
+Open **https://vijaygiduthuri.com/argocd** and log in:
 
-```bash
-kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
-```
+| Username | Password |
+|---|---|
+| `admin` | `admin@123` |
 
-Open **https://vijaygiduthuri.com/argocd** → username `admin`, password from above.
+> The password is set in the values file, so there is no random first password to look up. It's a simple password, which is OK only because `/argocd` opens from **your IP only**.
 
 Check only you can open it: on your phone **with Wi-Fi off** (mobile data), the same URL shows **404**.
 
@@ -75,32 +76,14 @@ argocd version --client --short          # argocd: v3.6.1
 Log in (the extra flags are needed because Argo CD is behind Traefik under `/argocd`):
 
 ```bash
-argocd login vijaygiduthuri.com --grpc-web --grpc-web-root-path /argocd --username admin
-# Password: (the one from step 2)
+argocd login vijaygiduthuri.com --grpc-web --grpc-web-root-path /argocd --username admin --password 'admin@123'
 
 argocd version --short                   # argocd-server: v3.6.1
 ```
 
 ---
 
-## 4. Change the admin password
-
-```bash
-argocd account update-password
-# current password: the one from step 2
-# new password: your own strong password
-```
-
-Log in again with the new password, then delete the first-password secret (no longer needed):
-
-```bash
-argocd login vijaygiduthuri.com --grpc-web --grpc-web-root-path /argocd --username admin
-kubectl -n argocd delete secret argocd-initial-admin-secret
-```
-
----
-
-## 5. Demo: deploy an app from Git
+## 4. Demo: deploy an app from Git
 
 An Argo CD **Application** = "take this folder from this Git repo and keep it running in this namespace". The demo deploys **podinfo**, a small public example app ([k8s/platform/argocd/demo-podinfo.yaml](../k8s/platform/argocd/demo-podinfo.yaml)):
 
@@ -162,7 +145,6 @@ curl -s -o /dev/null -w '%{http_code}\n' http://vijaygiduthuri.com/argocd/     #
 | `argocd app delete <app>` | Delete an app (and what it deployed) |
 | `kubectl -n argocd get applications` | Apps, from kubectl |
 | `argocd repo list` | Connected Git repos (Phase 10) |
-| `argocd account update-password` | Change your password |
 | `kubectl -n argocd logs deploy/argocd-server` | Argo CD server logs |
 | `kubectl -n argocd logs statefulset/argocd-application-controller` | Sync engine logs |
 
@@ -175,7 +157,8 @@ curl -s -o /dev/null -w '%{http_code}\n' http://vijaygiduthuri.com/argocd/     #
 | `https://vijaygiduthuri.com/argocd` shows **404** | `curl -s https://checkip.amazonaws.com` | Your IP changed: re-apply the allowlist ([Phase 4, step 4](phase-4-traefik-dns.md#4-admin-allowlist-only-your-ip)) |
 | Blank page / UI doesn't load | `kubectl -n argocd get cm argocd-cmd-params-cm -o yaml` | `server.rootpath` and `server.basehref` must both be `/argocd`; then `kubectl -n argocd rollout restart deploy/argocd-server` |
 | `argocd login` fails / hangs | — | Use both `--grpc-web --grpc-web-root-path /argocd` |
-| `argocd-initial-admin-secret` not found | — | Already deleted after changing the password (step 4). Lost the password? `kubectl -n argocd patch secret argocd-secret -p '{"data":{"admin.password":null,"admin.passwordMtime":null}}'` then `kubectl -n argocd rollout restart deploy/argocd-server` and read the new initial secret |
+| `Invalid username or password` | — | Use `admin` / `admin@123` (it's set in `helm/platform/argocd/values.yaml`) |
+| Want a different password | — | `argocd account bcrypt --password '<new>'`, put the output in `argocdServerAdminPassword` in the values file, run the Step 1 helm command again |
 | App stuck `OutOfSync` / `Missing` | `argocd app get <app>` | Read the message; `argocd app sync <app>` |
 | App `Progressing` for long | `kubectl -n <namespace> get pods` | Pods not starting: `kubectl describe pod ...` |
 
@@ -185,7 +168,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://vijaygiduthuri.com/argocd/     #
 
 | File | What |
 |---|---|
-| `helm/platform/argocd/values.yaml` | Argo CD settings (sub-path, ingress, allowlist) |
+| `helm/platform/argocd/values.yaml` | Argo CD settings (sub-path, ingress, allowlist, admin password) |
 | `k8s/platform/argocd/demo-podinfo.yaml` | Demo Application (public repo) |
 
 ---
