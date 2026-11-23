@@ -132,7 +132,7 @@ Expected:
 subject=CN=vijaygiduthuri.com
 issuer=C=US, O=Let's Encrypt, CN=...
 notBefore=...
-notAfter=...              (about 2 months from today; renewed automatically before it expires)
+notAfter=...              (about 90 days from today; renewed automatically 30 days before)
 ```
 
 Open **https://vijaygiduthuri.com** in your browser: 🔒, no warning. (The page shows 404 until an app is deployed; that's fine.)
