@@ -1,0 +1,44 @@
+# Harbor (container registry) - Phase 8
+# Chart: harbor/harbor 1.19.4 (Harbor v2.15.4)
+# Install: helm upgrade --install harbor harbor/harbor --version 1.19.4 \
+#            -n harbor --create-namespace -f helm/platform/harbor/values.yaml
+#
+# Harbor runs plain HTTP inside the cluster (service "harbor", port 80).
+# Our own Ingresses (k8s/platform/harbor/ingress.yaml) publish it on
+# https://harbor.vijaygiduthuri.com with its own Let's Encrypt certificate:
+#   - registry paths (/v2, /service) are public  -> GitHub Actions can push
+#   - UI and API (/, /api, /c)  are your IP only
+
+expose:
+  type: clusterIP          # no Ingress from the chart; we write our own
+  tls:
+    enabled: false         # HTTPS ends at Traefik
+  clusterIP:
+    name: harbor
+    ports:
+      httpPort: 80
+
+# The address users and docker see (used in tokens and links).
+externalURL: https://harbor.vijaygiduthuri.com
+
+# Fixed admin login: admin / Admin@12345
+# (Harbor needs 8+ chars with upper, lower and a digit. The UI/API are your IP only.)
+harborAdminPassword: "Admin@12345"
+
+persistence:
+  enabled: true
+  resourcePolicy: "keep"   # volumes survive "helm uninstall" (delete them by hand for a clean start)
+  persistentVolumeClaim:
+    registry:
+      size: 10Gi           # the images
+    jobservice:
+      jobLog:
+        size: 1Gi
+    database:
+      size: 2Gi
+    redis:
+      size: 1Gi
+
+# The image scanner needs ~1 GB of memory and downloads a large database; off for this lab.
+trivy:
+  enabled: false

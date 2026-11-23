@@ -308,4 +308,4 @@ kubectl -n openbao get pods          # all 1/1
 
 ---
 
-**Next:** Phase 8, Harbor (container registry) at `https://harbor.vijaygiduthuri.com`.
+**Next:** [Phase 8](phase-8-harbor.md), Harbor (container registry) at `https://harbor.vijaygiduthuri.com`.
