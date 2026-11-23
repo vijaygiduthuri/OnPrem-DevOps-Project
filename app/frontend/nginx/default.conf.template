@@ -1,0 +1,43 @@
+# Rendered by the nginx image entrypoint (envsubst) at container start.
+# ${API_UPSTREAM} and ${APP_VERSION} come from the container environment.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location = /version.json {
+        default_type application/json;
+        add_header Cache-Control "no-store";
+        return 200 '{"service":"frontend","version":"${APP_VERSION}","hostname":"$hostname"}';
+    }
+
+    # Locally and on a bare cluster the frontend proxies /api itself.
+    # Behind Traefik, the ingress sends /api straight to the api service instead.
+    # Resolving through a variable makes nginx look the name up per request, so it
+    # starts even if DNS or the api is not up yet. The resolver ignores search
+    # domains: in Kubernetes, API_UPSTREAM must be the full service name.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    set $api_upstream http://${API_UPSTREAM};
+
+    location /api/ {
+        proxy_pass $api_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # no-cache = "revalidate every time" (cheap 304s via ETag), so a new image's
+    # HTML/CSS/JS is picked up on the next page load instead of whenever the
+    # browser's heuristic cache decides the old copy is stale.
+    location / {
+        add_header Cache-Control "no-cache" always;
+        try_files $uri $uri/ /index.html;
+    }
+}

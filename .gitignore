@@ -1,0 +1,30 @@
+# Secrets and local env files
+.env
+*.env
+!*.env.example
+secrets/
+*.pem
+*.key
+kubeconfig*
+openbao-init*.json
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Helm
+helm/**/charts/*.tgz
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

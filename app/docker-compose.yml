@@ -1,0 +1,85 @@
+# Local test stack for Mini Status Hub.
+# Usage:  cp .env.example .env  (edit the passwords)  &&  docker compose up -d --build
+name: mini-status-hub
+
+services:
+  postgres:
+    image: postgres:16.15-alpine
+    environment:
+      POSTGRES_DB: statushub
+      POSTGRES_USER: statushub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in app/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U statushub -d statushub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # OpenBao in dev mode: in-memory, auto-unsealed, KV v2 already mounted at secret/.
+  # Local testing only. The cluster runs a real Raft-backed OpenBao (phase 3).
+  openbao:
+    image: openbao/openbao:2.6.4
+    command: ["server", "-dev", "-dev-listen-address=0.0.0.0:8200"]
+    environment:
+      BAO_DEV_ROOT_TOKEN_ID: ${BAO_DEV_ROOT_TOKEN:?set BAO_DEV_ROOT_TOKEN in app/.env}
+      BAO_ADDR: http://127.0.0.1:8200
+    cap_add: [IPC_LOCK]
+    ports:
+      - "127.0.0.1:8200:8200"
+    healthcheck:
+      test: ["CMD", "bao", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot job: write the app config the stats service reads from OpenBao.
+  openbao-seed:
+    image: openbao/openbao:2.6.4
+    depends_on:
+      openbao: { condition: service_healthy }
+    environment:
+      BAO_ADDR: http://openbao:8200
+      BAO_TOKEN: ${BAO_DEV_ROOT_TOKEN}
+    entrypoint: ["bao"]
+    command: ["kv", "put", "secret/mini-status-hub/config",
+              "project_title=On-Prem DevOps on AWS", "environment=local-docker"]
+    restart: "no"
+
+  stats:
+    build: ./stats
+    image: mini-status-hub/stats:${APP_VERSION:-local}
+    depends_on:
+      postgres: { condition: service_healthy }
+      openbao-seed: { condition: service_completed_successfully }
+    environment:
+      APP_VERSION: ${APP_VERSION:-local}
+      DB_HOST: postgres
+      DB_NAME: statushub
+      DB_USER: statushub
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      BAO_ADDR: http://openbao:8200
+      BAO_AUTH: token
+      BAO_TOKEN: ${BAO_DEV_ROOT_TOKEN}
+
+  api:
+    build: ./api
+    image: mini-status-hub/api:${APP_VERSION:-local}
+    depends_on: [stats]
+    environment:
+      APP_VERSION: ${APP_VERSION:-local}
+      STATS_URL: http://stats:8001
+
+  frontend:
+    build: ./frontend
+    image: mini-status-hub/frontend:${APP_VERSION:-local}
+    depends_on: [api]
+    environment:
+      APP_VERSION: ${APP_VERSION:-local}
+      API_UPSTREAM: api:8000
+    ports:
+      - "${FRONTEND_PORT:-8080}:8080"
+
+volumes:
+  pgdata:
