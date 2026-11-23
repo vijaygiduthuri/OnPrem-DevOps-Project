@@ -1,6 +1,6 @@
 # On-Prem DevOps on AWS
 
-An RKE2 Kubernetes cluster on EC2 "on-prem" VMs, with a Helm-installed platform (Traefik, MetalLB, OpenBao, Harbor, Jenkins, Headlamp) and a three-tier demo app, **Mini Status Hub**.
+An RKE2 Kubernetes cluster on EC2 "on-prem" VMs built with Terraform, a Helm-installed platform (Traefik, cert-manager, Argo CD, OpenBao, Harbor, Headlamp), and a three-tier demo app, **Mini Status Hub**, delivered with GitOps (GitHub Actions → Harbor → Argo CD).
 
 The step-by-step guides are in [docs/](docs/README.md).
 
@@ -16,9 +16,13 @@ docker compose up -d --build
 ## Repository layout
 
 ```
-app/        Mini Status Hub: frontend (nginx), api and stats (FastAPI), docker-compose
-k8s/phase2/ Plain manifests to run the app on RKE2 before the Helm chart exists
-docs/       One guide per phase
+app/                Mini Status Hub: frontend (nginx), api and stats (FastAPI), docker-compose
+terraform-aws/      AWS infrastructure: modules (vpc, security-groups, key-pair, ec2, elastic-ip)
+                    and environments/dev with all the values
+k8s/app-manifests/  Plain manifests to run the app on RKE2 before the Helm chart exists
+k8s/platform/       Cluster-wide objects (Traefik allowlist, test routes, ...)
+helm/platform/      Helm values for each platform component (Traefik, ...)
+docs/               One guide per phase - start at docs/README.md
 ```
 
-More folders (`rke2/`, `helm/platform/`, `helm/app/`, `jenkins/`) are added as the phases progress.
+More folders (`helm/app/`, `argocd/`, `.github/workflows/`) are added as the phases progress.

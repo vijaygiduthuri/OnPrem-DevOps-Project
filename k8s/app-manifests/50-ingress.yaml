@@ -1,0 +1,20 @@
+# Added in phase 4: serve the phase 3 app through Traefik at http://<domain>/
+# (and still on NodePort 30080). No host rule, so it also answers on the raw IP.
+# The frontend proxies /api itself, so one path is enough here.
+# Phase 9 replaces this with the Helm chart's Ingress.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: frontend
+  namespace: mini-status-hub
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

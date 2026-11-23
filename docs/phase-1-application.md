@@ -175,4 +175,4 @@ docker compose down -v     # also delete the visitor data
 
 ## What's next
 
-[Phase 2](phase-2-rke2-cluster.md) builds a 2-master, 3-worker RKE2 cluster on EC2 and runs these same images on it. Harbor doesn't exist yet, so the images are exported with `docker save` and imported into each node's containerd.
+[Phase 2](phase-2-aws-infra-terraform.md) builds the AWS infrastructure with Terraform: a VPC, security groups, five EC2 instances and two Elastic IPs. [Phase 3](phase-3-rke2-cluster.md) then installs a 2-master, 3-worker RKE2 cluster on them and runs these same images. Harbor doesn't exist yet at that point, so the images are exported with `docker save` and imported into each node's containerd.

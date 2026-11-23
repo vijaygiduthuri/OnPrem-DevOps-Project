@@ -1,31 +1,49 @@
 # On-Prem DevOps on AWS: Documentation
 
-AWS EC2 instances stand in for on-prem VMs. An RKE2 Kubernetes cluster runs on them, every platform component is installed with Helm, and a three-tier app (Mini Status Hub) is deployed with a custom Helm chart.
+AWS EC2 instances stand in for on-prem VMs. Terraform builds the infrastructure, an RKE2 Kubernetes cluster runs on it, every platform component is installed with Helm, and the demo app (Mini Status Hub) is delivered with GitOps: GitHub Actions builds and pushes images to Harbor, and Argo CD deploys them.
 
 Work through the phases in order. Each one ends with a **Verify** section.
 
-| Phase | Guide | Result | Status |
-|---|---|---|---|
-| 1 | [Application and local testing](phase-1-application.md) | App running on Docker Compose at `http://localhost:8080` | Done |
-| 2 | [RKE2 cluster: 2 masters, 3 workers](phase-2-rke2-cluster.md) | App running on RKE2 via NodePort `:30080` | Ready to test |
-| 3 | Platform via Helm: Traefik, MetalLB, OpenBao, Harbor, Jenkins | `http://<ip>/harbor`, `/jenkins`, `/openbao` | Planned |
-| 4 | Custom Helm chart for the app | App at `http://<ip>/` with HPA, NetworkPolicies, a postgres StatefulSet, OpenBao auth | Planned |
-| 5 | Headlamp dashboard | `http://<ip>/headlamp` | Planned |
-| 6+ | Enhancements | cert-manager TLS, Prometheus/Grafana/Loki, Argo CD, External Secrets, Kyverno, Velero/MinIO | Planned |
+| Phase | Guide | What you build | Result | Status |
+|---|---|---|---|---|
+| 1 | [Application and local testing](phase-1-application.md) | Mini Status Hub with Docker Compose | `http://localhost:8080` | ✅ Done |
+| 2 | [AWS infrastructure with Terraform](phase-2-aws-infra-terraform.md) | VPC, security group, 5 × EC2, Elastic IPs (modular Terraform) | `ssh rke2-master-1` | Ready to test |
+| 3 | [RKE2 cluster: 2 masters, 3 workers](phase-3-rke2-cluster.md) | RKE2 by hand, local-path storage, app via plain manifests | App on `http://<WORKER1_EIP>:30080` | Ready to test |
+| 4 | Traefik + Cloudflare DNS | Traefik (Helm) on worker-1 ports 80/443, IP allowlist for admin UIs, your domain → worker-1 | App on `http://<domain>/` | Files ready, guide next |
+| 5 | cert-manager | Let's Encrypt wildcard certificate, HTTP → HTTPS | `https://<domain>` 🔒 | Planned |
+| 6 | Argo CD | GitOps controller, private repo via deploy key | `https://<domain>/argocd` | Planned |
+| 7 | OpenBao + External Secrets | Secrets store (Raft, 3 replicas), Kubernetes auth, secrets synced into the cluster | `https://<domain>/openbao` | Planned |
+| 8 | Harbor | Private registry, project + robot accounts | `https://harbor.<domain>` (`/harbor` redirects) | Planned |
+| 9 | App Helm chart + GitHub Actions + Argo CD | Chart (HPA, NetworkPolicies, postgres StatefulSet, ExternalSecrets); CI builds → pushes to Harbor → bumps the tag; Argo CD syncs | App on `https://<domain>/` | Planned |
+| 10 | Headlamp | Kubernetes dashboard | `https://<domain>/headlamp` | Planned |
+| 11+ | Enhancements | Prometheus/Grafana/Loki, Kyverno, Velero + MinIO, Longhorn, 3rd master | | Later |
 
-## Final URL map (after phase 5)
+## Final URL map (after phase 10)
 
-| URL | Target |
-|---|---|
-| `http://<ip>/` | Mini Status Hub frontend |
-| `http://<ip>/api/*` | Mini Status Hub api |
-| `http://<ip>/harbor` | Redirects to `http://harbor.<ip>.nip.io`. Harbor can't run under a sub-path |
-| `http://<ip>/jenkins` | Jenkins (`jenkinsUriPrefix=/jenkins`) |
-| `http://<ip>/openbao` | Redirects to OpenBao's `/ui/` |
-| `http://<ip>/headlamp` | Headlamp (`config.baseURL=/headlamp`) |
+| URL | Target | Access |
+|---|---|---|
+| `https://<domain>/` | Mini Status Hub frontend | Public |
+| `https://<domain>/api/*` | Mini Status Hub api | Public |
+| `https://harbor.<domain>` | Harbor (can't run under a sub-path); `/harbor` redirects here | Public, login required |
+| `https://<domain>/argocd` | Argo CD | Your IP only |
+| `https://<domain>/openbao` | Redirects to OpenBao's `/ui/` | Your IP only |
+| `https://<domain>/headlamp` | Headlamp | Your IP only |
+
+## CI/CD flow (phase 9)
+
+```
+git push (app/**) ─► GitHub Actions
+                      ├─ build 3 images (tag = short git SHA)
+                      ├─ push to harbor.<domain>/mini-status-hub/<service>:<sha>
+                      └─ commit helm/app/values.yaml  (image tag = <sha>)
+                                        │
+Argo CD (watches helm/app/ in the repo) ◄┘ ─► syncs ─► new pods on RKE2
+```
 
 ## Design decisions
 
-- **Traefik, not ingress-nginx.** ingress-nginx was retired upstream in March 2026 and no longer gets security fixes. RKE2's packaged ingress is disabled, and Traefik is installed by Helm.
-- **MetalLB is installed for the on-prem story only.** L2 mode needs ARP, which AWS VPCs don't support. Real traffic enters through Traefik's `hostPort: 80` on the node with the public IP.
-- **No secrets in git.** `.env`, kubeconfigs, OpenBao unseal keys and Terraform state are all git-ignored.
+- **Terraform for the infrastructure, manual RKE2.** The VMs are reproducible and cheap to destroy every night; the cluster install stays hands-on for learning.
+- **Traefik, not ingress-nginx.** ingress-nginx was retired upstream in March 2026. RKE2's own packaged ingress is disabled (`ingress-controller: none`) and Traefik is installed with Helm.
+- **No load balancer.** Traffic enters through Traefik's `hostPort` 80/443 on worker-1, which holds an Elastic IP. MetalLB isn't used: its L2 mode needs ARP, which AWS VPCs don't support.
+- **Public web, private admin.** 80/443 are open to the internet (GitHub-hosted runners push to Harbor, Let's Encrypt validates); admin UIs are restricted to your IP by a Traefik IP allowlist. Every other port is open only to your IP, by the security group.
+- **No secrets in git.** `.env`, `terraform.tfvars`, Terraform state, kubeconfigs, OpenBao unseal keys and tokens are git-ignored; runtime secrets live in OpenBao and GitHub Secrets.

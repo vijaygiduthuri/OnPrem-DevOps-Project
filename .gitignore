@@ -15,6 +15,9 @@ openbao-init*.json
 *.tfvars
 !*.tfvars.example
 crash.log
+tfplan
+*.tfplan
+.terraform.tfstate.lock.info
 
 # Python
 __pycache__/

@@ -1,8 +1,0 @@
-# Phase 2: plain manifests to prove the app runs on RKE2.
-# Phase 4 replaces all of these with the Helm chart in helm/app/.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: mini-status-hub
-  labels:
-    app.kubernetes.io/part-of: mini-status-hub

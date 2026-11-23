@@ -1,0 +1,38 @@
+# Copy to terraform.tfvars (git-ignored) and edit:
+#   cp terraform.tfvars.example terraform.tfvars
+
+aws_region  = "us-east-1"
+aws_profile = null # or "my-profile" from ~/.aws/config
+project     = "onprem-devops"
+environment = "dev"
+
+# ---------------------------------------------------------------- network
+vpc_cidr = "10.10.0.0/16"
+
+public_subnets = {
+  public-a = { cidr = "10.10.1.0/24", availability_zone = "us-east-1a" }
+}
+
+# ---------------------------------------------------------------- access
+# Your public IP (gets ALL traffic to every node): curl -s https://checkip.amazonaws.com
+admin_cidrs = ["203.0.113.10/32"]
+
+# HTTP/HTTPS to Traefik. Keep 0.0.0.0/0 for the GitOps phases (GitHub Actions -> Harbor,
+# Let's Encrypt). Set to your IP while you are only building the cluster, if you prefer.
+public_ingress_cidrs = ["0.0.0.0/0"]
+
+# Create the key first: ssh-keygen -t ed25519 -f ~/.ssh/onprem-rke2 -C onprem-rke2
+key_name            = "onprem-rke2"
+ssh_public_key_path = "~/.ssh/onprem-rke2.pub"
+
+# ---------------------------------------------------------------- nodes
+# Fixed private IPs (the first 4 addresses of a subnet are reserved by AWS).
+nodes = {
+  rke2-master-1 = { role = "master", instance_type = "t3.large", subnet = "public-a", private_ip = "10.10.1.11", root_volume_size = 50 }
+  rke2-master-2 = { role = "master", instance_type = "t3.large", subnet = "public-a", private_ip = "10.10.1.12", root_volume_size = 50 }
+  rke2-worker-1 = { role = "worker", instance_type = "t3.large", subnet = "public-a", private_ip = "10.10.1.21", root_volume_size = 50 }
+  rke2-worker-2 = { role = "worker", instance_type = "t3.large", subnet = "public-a", private_ip = "10.10.1.22", root_volume_size = 50 }
+  rke2-worker-3 = { role = "worker", instance_type = "t3.large", subnet = "public-a", private_ip = "10.10.1.23", root_volume_size = 50 }
+}
+
+elastic_ip_nodes = ["rke2-master-1", "rke2-worker-1"]

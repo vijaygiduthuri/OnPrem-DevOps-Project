@@ -1,10 +1,10 @@
-# Phase 2: RKE2 cluster on EC2 (2 masters, 3 workers) and the app on it
+# Phase 3: RKE2 cluster (2 masters, 3 workers) and the app on it
 
 > **Verified configuration**
-> RKE2 `v1.36.4+rke2r1` · Kubernetes `v1.36.4` · Ubuntu 24.04 LTS (amd64) · AWS EC2
+> RKE2 `v1.36.4+rke2r1` · Kubernetes `v1.36.4` · Ubuntu 24.04 LTS (amd64) · AWS EC2 from [Phase 2](phase-2-aws-infra-terraform.md)
 > 2 servers (control plane + etcd) + 3 agents (workers) · Canal CNI · no packaged ingress
 
-In this phase you build the cluster by hand, then run the Phase 1 images on it with plain manifests in [k8s/phase2/](../k8s/phase2/). There's no Harbor yet, so the images are copied to the workers and imported into containerd directly. The app is reached through a NodePort, `http://<worker-1-ip>:30080`.
+In this phase you install RKE2 by hand on the five EC2 instances that Terraform created in [Phase 2](phase-2-aws-infra-terraform.md), then run the Phase 1 images on the cluster with plain manifests from [k8s/app-manifests/](../k8s/app-manifests/). There's no Harbor yet, so the images are copied to the workers and imported into containerd directly. The app is reached through a NodePort, `http://<WORKER1_EIP>:30080`.
 
 The manifests were tested on a k3s v1.36.4 cluster before this guide was written: the images import with `ctr`, all pods reach Running with 0 restarts, the PVC binds, and the visitor count survives deleting `postgres-0`.
 
@@ -14,8 +14,8 @@ The manifests were tested on a k3s v1.36.4 cluster before this guide was written
 
 - [Architecture](#architecture)
 - [Instance plan and cost](#instance-plan-and-cost)
-- [Part 1: Security group](#part-1-security-group-do-this-first)
-- [Part 2: Launch the instances](#part-2-launch-the-instances)
+- [Part 1: Infrastructure check](#part-1-infrastructure-check)
+- [Part 2: Your values and SSH access](#part-2-your-values-and-ssh-access)
 - [Part 3: Prepare all five nodes](#part-3-prepare-all-five-nodes)
 - [Part 4: Install master-1](#part-4-install-master-1)
 - [Part 5: Join master-2](#part-5-join-master-2)
@@ -38,10 +38,10 @@ The manifests were tested on a k3s v1.36.4 cluster before this guide was written
 
 ```
             your laptop (kubectl, ssh)                     browser
-                    │ 6443 (master-1 EIP)                     │ 30080 now, 80 from phase 3
+                    │ 6443 (master-1 EIP)                     │ 30080 now, 80/443 from phase 4
                     ▼                                         ▼
   ┌──────────────────────────┐   ┌──────────────────────────┐
-  │ rke2-master-1   t3.large │   │ rke2-master-2   t3.large │
+  │ rke2-master-1  10.10.1.11│   │ rke2-master-2  10.10.1.12│
   │ control-plane + etcd     │◄─►│ control-plane + etcd     │   etcd: 2 members
   │ API :6443  sup :9345     │   │ API :6443  sup :9345     │   (quorum = 2)
   │ Elastic IP               │   │                          │
@@ -51,9 +51,9 @@ The manifests were tested on a k3s v1.36.4 cluster before this guide was written
         │                     │                     │
  ┌──────┴────────┐    ┌───────┴───────┐    ┌────────┴──────┐
  │ rke2-worker-1 │    │ rke2-worker-2 │    │ rke2-worker-3 │   all t3.large
+ │ 10.10.1.21    │    │ 10.10.1.22    │    │ 10.10.1.23    │
  │ Elastic IP    │    │               │    │               │
- │ (ingress node │    │               │    │               │
- │  in phase 3)  │    │               │    │               │
+ │ ingress node  │    │               │    │               │
  └───────────────┘    └───────────────┘    └───────────────┘
    mini-status-hub pods run only on the workers (masters are tainted)
 ```
@@ -65,143 +65,83 @@ The manifests were tested on a k3s v1.36.4 cluster before this guide was written
 
 ## Instance plan and cost
 
-| Name | Type | vCPU / RAM | Disk | Role | Elastic IP |
+Created by Terraform in Phase 2 (`terraform-aws/environments/dev/terraform.tfvars`):
+
+| Name | Private IP | Type | Disk | Role | Elastic IP |
 |---|---|---|---|---|---|
-| `rke2-master-1` | t3.large | 2 / 8 GB | 50 GB gp3 | Control plane + etcd | **yes**: stable kubectl endpoint |
-| `rke2-master-2` | t3.large | 2 / 8 GB | 50 GB gp3 | Control plane + etcd | no |
-| `rke2-worker-1` | t3.large | 2 / 8 GB | 50 GB gp3 | Worker; ingress node from phase 3 | **yes**: public entry point |
-| `rke2-worker-2` | t3.large | 2 / 8 GB | 50 GB gp3 | Worker | no |
-| `rke2-worker-3` | t3.large | 2 / 8 GB | 50 GB gp3 | Worker | no |
+| `rke2-master-1` | 10.10.1.11 | t3.large (2 vCPU / 8 GB) | 50 GB gp3 | Control plane + etcd | **yes**: stable kubectl endpoint |
+| `rke2-master-2` | 10.10.1.12 | t3.large | 50 GB gp3 | Control plane + etcd | no |
+| `rke2-worker-1` | 10.10.1.21 | t3.large | 50 GB gp3 | Worker; ingress node from phase 4 | **yes**: public entry point |
+| `rke2-worker-2` | 10.10.1.22 | t3.large | 50 GB gp3 | Worker | no |
+| `rke2-worker-3` | 10.10.1.23 | t3.large | 50 GB gp3 | Worker | no |
 
-- **AMI:** Ubuntu Server 24.04 LTS, **64-bit (x86)**. Don't pick arm64/Graviton (t4g): the images from Phase 1 are built for amd64.
-- **Workers are t3.large, not t3.medium,** because Harbor, Jenkins and OpenBao land on them in Phase 3. Together they need about 6–8 GB.
-- **Don't use t2.** It throttles to its baseline once CPU credits run out, and a control plane uses credits continuously.
-- **Why Elastic IPs:** a normal public IP changes every time you stop and start an instance. That breaks your kubeconfig and, later, every URL. An EIP survives stop/start.
-- **Same VPC, same subnet, same security group** for all five.
+> The commands below use these default private IPs. If you changed them in `terraform.tfvars`, use yours (`terraform output etc_hosts` lists them).
 
-**Cost (us-east-1, approximate):** 5 × t3.large ≈ **$0.42/hr (~$10/day)**, plus 250 GB gp3 ≈ $20/month, plus public IPv4 ≈ $0.005/hr per IP. **Stop the instances when you're not recording.** EBS volumes and EIPs keep billing while stopped, but compute doesn't.
+- **Workers are t3.large, not t3.medium,** because Harbor, Argo CD and OpenBao land on them in later phases. Together they need about 6–8 GB.
+- **Ubuntu 24.04 x86 (amd64):** the Phase 1 images are built for amd64, so no Graviton/t4g.
+- **Cost:** about $10/day for the five instances. Stop them when you're not working ([Phase 2: stop and start](phase-2-aws-infra-terraform.md#step-9-stop-start-and-destroy)).
 
 ---
 
-## Part 1: Security group (do this first)
+## Part 1: Infrastructure check
 
-Most multi-node setups fail here, so get it right before installing anything.
+Terraform already created the network rules that multi-node setups usually get wrong. A quick look so you know what's there:
 
-Create **one** security group, `rke2-nodes`, in the same VPC. All five instances use it.
-
-### Inbound from your IP (`<MY_IP>/32`)
-
-| Port | Protocol | Purpose |
+| Security group | Attached to | Inbound rules |
 |---|---|---|
-| 22 | TCP | SSH |
-| 6443 | TCP | Kubernetes API (kubectl from your laptop) |
-| 30000-32767 | TCP | NodePort: the app on 30080 in this phase |
-| 80, 443 | TCP | Traefik ingress (used from phase 3) |
+| `onprem-devops-dev-cluster` | all 5 nodes | **All traffic between the nodes** (9345, 6443, etcd 2379-2381, kubelet 10250, Canal VXLAN **8472/udp**, Canal health 9099, NodePorts) · **all traffic from your IP** · HTTP 80 + HTTPS 443 from the internet |
 
-Find your IP with `curl -s https://checkip.amazonaws.com`. Restricting 80/443 to your IP keeps Jenkins, OpenBao and Harbor off the public internet while you build. Open them wider later only if you need to.
+> ⚠️ **Why the self-referencing "all traffic" rule matters:** Canal's VXLAN overlay uses **UDP** 8472. With it blocked, every node still shows `Ready` and every system pod runs, yet pods on different nodes can't talk and DNS fails intermittently. [Part 8](#part-8-cross-node-networking-test) proves the overlay works.
 
-### Inbound from the security group itself (node-to-node)
+From your laptop, check that you can reach the nodes:
 
-Recommended for this project: **one** rule.
-
-| Type | Protocol | Port range | Source |
-|---|---|---|---|
-| All traffic | All | All | `sg-xxxxxxxx` (this same group) |
-
-To add it: AWS console → Security Groups → `rke2-nodes` → **Edit inbound rules** → **Add rule** → Type *All traffic* → Source *Custom* → type `sg-` and pick **this** group.
-
-This means "any instance in this group can reach any port on any other". The group still blocks everything from outside. If you'd rather show strict rules, use this list instead (from the [RKE2 requirements](https://docs.rke2.io/install/requirements#inbound-network-rules)):
-
-| Port | Protocol | Purpose |
-|---|---|---|
-| 6443 | TCP | Kubernetes API |
-| 9345 | TCP | RKE2 supervisor: nodes register here |
-| 10250 | TCP | kubelet: `kubectl logs/exec`, metrics |
-| 2379-2381 | TCP | etcd client, peer, metrics (between masters) |
-| 8472 | **UDP** | Canal VXLAN: pod-to-pod across nodes |
-| 9099 | TCP | Canal health checks |
-| 30000-32767 | TCP | NodePort between nodes |
-
-> ⚠️ **8472 must be UDP.** With it blocked, every node still shows `Ready` and every system pod runs, yet pods on different nodes can't talk and DNS fails intermittently. Kubernetes reports nothing wrong, because AWS is dropping the packets. [Part 8](#part-8-cross-node-networking-test) catches this.
+```bash
+cd terraform-aws/environments/dev
+terraform output nodes
+nc -zv $(terraform output -raw master1_eip) 22      # succeeded
+nc -zv $(terraform output -raw master1_eip) 6443    # refused for now (nothing listens yet) - that's fine; a timeout would mean a blocked port
+```
 
 ---
 
-## Part 2: Launch the instances
+## Part 2: Your values and SSH access
 
-In the EC2 console: **Launch instances**, once for the masters (2) and once for the workers (3):
+Two public IPs come from Terraform. Write them down; the guide calls them:
 
-1. **Name:** `rke2-master-1` (rename the second one to `rke2-master-2` after launch). Same for the workers.
-2. **AMI:** Ubuntu Server 24.04 LTS, 64-bit (x86).
-3. **Instance type:** t3.large.
-4. **Key pair:** your existing key (for example `onprem-key`).
-5. **Network:** same VPC and **same subnet** for all; **Auto-assign public IP: Enable**; security group **`rke2-nodes`**.
-6. **Storage:** 50 GiB **gp3**.
-
-Then **Elastic IPs → Allocate** two addresses and **Associate** one with `rke2-master-1` and one with `rke2-worker-1`.
-
-### Fill in your values
-
-Write these down. Every later command uses them.
-
-| Placeholder | Where to find it | Your value |
+| Placeholder | Command | Your value |
 |---|---|---|
-| `<MASTER1_EIP>` | EIP on rke2-master-1 | |
-| `<MASTER1_PRIVATE_IP>` | Instance details → Private IPv4 | |
-| `<MASTER2_PRIVATE_IP>` | | |
-| `<WORKER1_EIP>` | EIP on rke2-worker-1 | |
-| `<WORKER1/2/3_PRIVATE_IP>` | | |
+| `<MASTER1_EIP>` | `terraform output -raw master1_eip` | |
+| `<WORKER1_EIP>` | `terraform output -raw worker1_eip` | |
 
-### SSH config on your laptop
+If you followed [Phase 2, Step 7](phase-2-aws-infra-terraform.md#step-7-ssh-config-and-first-login), `~/.ssh/config` already has every node, so this works:
 
-Add this to `~/.ssh/config` so you can type `ssh rke2-master-1`:
-
+```bash
+ssh rke2-master-1
 ```
-Host rke2-master-1
-  HostName <MASTER1_EIP>
-Host rke2-master-2
-  HostName <MASTER2_PUBLIC_IP>
-Host rke2-worker-1
-  HostName <WORKER1_EIP>
-Host rke2-worker-2
-  HostName <WORKER2_PUBLIC_IP>
-Host rke2-worker-3
-  HostName <WORKER3_PUBLIC_IP>
-Host rke2-*
-  User ubuntu
-  IdentityFile ~/.ssh/onprem-key.pem
-```
-
-Nodes without an EIP get a new public IP after each stop/start, so update those two lines when that happens.
 
 ---
 
 ## Part 3: Prepare all five nodes
 
-Run this on **every** node. Only the hostname line changes. Five terminal tabs in parallel works well.
+Terraform's cloud-init already set each **hostname** and added all five nodes to **/etc/hosts**. Check it first, on every node:
+
+```bash
+hostname                          # rke2-master-1 / rke2-master-2 / rke2-worker-1 / -2 / -3
+getent hosts rke2-master-1        # 10.10.1.11   rke2-master-1
+cloud-init status                 # status: done
+```
+
+Then run this on **every** node. It's identical everywhere, so five terminal tabs in parallel works well:
 
 ```bash
 # 1. Update (reboot afterwards if a new kernel was installed: ls /var/run/reboot-required)
 sudo apt-get update && sudo apt-get upgrade -y
 
-# 2. Hostname: CHANGE THIS PER NODE
-sudo hostnamectl set-hostname rke2-master-1     # rke2-master-2 / rke2-worker-1 / -2 / -3
-# Stop cloud-init from resetting it to ip-172-31-x-x on reboot
-echo "preserve_hostname: true" | sudo tee /etc/cloud/cloud.cfg.d/99-preserve-hostname.cfg
-
-# 3. Let every node resolve every other node by name: USE YOUR PRIVATE IPs
-sudo tee -a /etc/hosts <<EOF
-<MASTER1_PRIVATE_IP> rke2-master-1
-<MASTER2_PRIVATE_IP> rke2-master-2
-<WORKER1_PRIVATE_IP> rke2-worker-1
-<WORKER2_PRIVATE_IP> rke2-worker-2
-<WORKER3_PRIVATE_IP> rke2-worker-3
-EOF
-
-# 4. Disable swap (EC2 Ubuntu has none by default; this makes sure)
+# 2. Disable swap (EC2 Ubuntu has none by default; this makes sure)
 sudo swapoff -a
 sudo sed -i '/ swap / s/^/#/' /etc/fstab
 
-# 5. Kernel modules
+# 3. Kernel modules
 sudo tee /etc/modules-load.d/rke2.conf <<EOF
 overlay
 br_netfilter
@@ -209,7 +149,7 @@ EOF
 sudo modprobe overlay
 sudo modprobe br_netfilter
 
-# 6. Sysctls
+# 4. Sysctls
 sudo tee /etc/sysctl.d/99-rke2.conf <<EOF
 net.bridge.bridge-nf-call-iptables  = 1
 net.bridge.bridge-nf-call-ip6tables = 1
@@ -219,21 +159,17 @@ fs.inotify.max_user_watches         = 524288
 EOF
 sudo sysctl --system
 
-# 7. Host firewall off (the AWS security group does the filtering)
+# 5. Host firewall off (the AWS security groups do the filtering)
 sudo ufw disable
-
-# 8. Reload the shell so the prompt shows the new hostname
-exec bash
 ```
 
 **What each step does:**
 
-- **Hostname:** Kubernetes uses it as the node name. Set it **before** installing RKE2, because renaming later orphans the node object. Hostnames must be unique, or two nodes fight over one node object and it flickers between `Ready` and `NotReady`.
-- **preserve_hostname:** without it, cloud-init on EC2 can put back the `ip-172-31-…` name after a reboot. We also pin `node-name` in the RKE2 config, belt and braces.
-- **/etc/hosts:** makes `rke2-master-1` and friends resolvable on every node. These are **private** IPs.
+- **Hostname (done by cloud-init):** Kubernetes uses it as the node name. It must be set **before** installing RKE2, because renaming later orphans the node object. Hostnames must be unique, or two nodes fight over one node object and it flickers between `Ready` and `NotReady`. We also pin `node-name` in the RKE2 config, belt and braces.
+- **/etc/hosts (done by cloud-init):** makes `rke2-master-1` and friends resolvable on every node, using **private** IPs.
 - **Swap off:** the kubelet refuses to start with swap on.
 - **overlay:** the layered filesystem containerd uses for images.
-- **br_netfilter + bridge sysctls:** let iptables see bridged pod traffic. Services and NetworkPolicies (phase 4) need this.
+- **br_netfilter + bridge sysctls:** let iptables see bridged pod traffic. Services and NetworkPolicies need this.
 - **ip_forward:** lets the node route packets for pods.
 - **inotify limits:** prevent `too many open files` errors under load.
 - **ufw off:** it fights with the iptables rules that kube-proxy and Canal manage.
@@ -241,11 +177,9 @@ exec bash
 **Verify the prep:**
 
 ```bash
-hostname                                   # rke2-master-1 etc.
 lsmod | grep -E 'overlay|br_netfilter'
 sysctl net.ipv4.ip_forward                 # = 1
 swapon --show                              # no output
-getent hosts rke2-master-1                 # resolves to the private IP
 ```
 
 ---
@@ -267,8 +201,8 @@ node-name: rke2-master-1
 write-kubeconfig-mode: "0644"
 tls-san:
   - "<MASTER1_EIP>"
-  - "<MASTER1_PRIVATE_IP>"
-  - "<MASTER2_PRIVATE_IP>"
+  - "10.10.1.11"
+  - "10.10.1.12"
   - "rke2-master-1"
   - "rke2-master-2"
 cni: canal
@@ -296,12 +230,12 @@ sudo journalctl -u rke2-server -f
 | `node-name` | Pins the node name even if the hostname is ever reset |
 | `write-kubeconfig-mode: "0644"` | Lets the `ubuntu` user read `/etc/rancher/rke2/rke2.yaml` without sudo (fine for a lab) |
 | `tls-san` | Extra names and IPs on the API server certificate. **The EIP is required** because your laptop connects to it. The master-2 entries let you point kubectl at master-2 too |
-| `cni: canal` | Canal (Calico policy + Flannel VXLAN). This is the default; it's written out so it's visible. It enforces the NetworkPolicies in phase 4 |
-| `ingress-controller: none` | **Important.** Since v1.36, RKE2 installs its own Traefik by default (it replaced the retired ingress-nginx). We install Traefik with Helm in phase 3, and two Traefiks would fight over port 80. Older RKE2 versions used `disable: rke2-ingress-nginx` instead |
-| `node-taint: CriticalAddonsOnly=true:NoExecute` | Keeps app pods (and Harbor/Jenkins later) off the masters. RKE2's own components tolerate this taint |
+| `cni: canal` | Canal (Calico policy + Flannel VXLAN). This is the default; it's written out so it's visible. It enforces the NetworkPolicies in phase 9 |
+| `ingress-controller: none` | **Important.** Since v1.36, RKE2 installs its own Traefik by default (it replaced the retired ingress-nginx). We install Traefik with Helm in phase 4, and two Traefiks would fight over port 80. Older RKE2 versions used `disable: rke2-ingress-nginx` instead |
+| `node-taint: CriticalAddonsOnly=true:NoExecute` | Keeps app pods (and Harbor, Argo CD, OpenBao later) off the masters. RKE2's own components tolerate this taint |
 | `etcd-snapshot-*` | An etcd snapshot every 6 h, keeping the last 10 |
 
-> ⚠️ Missing the EIP from `tls-san` causes `x509: certificate is valid for 172.31.x.x, not 54.x.x.x` from your laptop. You can add SANs later: edit `config.yaml`, then `sudo systemctl restart rke2-server`.
+> ⚠️ Missing the EIP from `tls-san` causes `x509: certificate is valid for 10.10.1.11, not 54.x.x.x` from your laptop. You can add SANs later: edit `config.yaml`, then `sudo systemctl restart rke2-server`.
 
 ### kubectl on the master
 
@@ -344,14 +278,14 @@ curl -sfL https://get.rke2.io | sudo INSTALL_RKE2_VERSION=$RKE2_VERSION sh -
 
 sudo mkdir -p /etc/rancher/rke2
 sudo tee /etc/rancher/rke2/config.yaml <<EOF
-server: https://<MASTER1_PRIVATE_IP>:9345
+server: https://10.10.1.11:9345
 token: <NODE_TOKEN>
 node-name: rke2-master-2
 write-kubeconfig-mode: "0644"
 tls-san:
   - "<MASTER1_EIP>"
-  - "<MASTER1_PRIVATE_IP>"
-  - "<MASTER2_PRIVATE_IP>"
+  - "10.10.1.11"
+  - "10.10.1.12"
   - "rke2-master-1"
   - "rke2-master-2"
 cni: canal
@@ -391,7 +325,7 @@ curl -sfL https://get.rke2.io | sudo INSTALL_RKE2_TYPE="agent" INSTALL_RKE2_VERS
 
 sudo mkdir -p /etc/rancher/rke2
 sudo tee /etc/rancher/rke2/config.yaml <<EOF
-server: https://<MASTER1_PRIVATE_IP>:9345
+server: https://10.10.1.11:9345
 token: <NODE_TOKEN>
 node-name: rke2-worker-1
 EOF
@@ -423,14 +357,14 @@ Expected:
 
 ```
 NAME            STATUS   ROLES                AGE   VERSION          INTERNAL-IP
-rke2-master-1   Ready    control-plane,etcd   20m   v1.36.4+rke2r1   172.31.x.10
-rke2-master-2   Ready    control-plane,etcd   14m   v1.36.4+rke2r1   172.31.x.11
-rke2-worker-1   Ready    <none>               6m    v1.36.4+rke2r1   172.31.x.20
-rke2-worker-2   Ready    <none>               4m    v1.36.4+rke2r1   172.31.x.21
-rke2-worker-3   Ready    <none>               2m    v1.36.4+rke2r1   172.31.x.22
+rke2-master-1   Ready    control-plane,etcd   20m   v1.36.4+rke2r1   10.10.1.11
+rke2-master-2   Ready    control-plane,etcd   14m   v1.36.4+rke2r1   10.10.1.12
+rke2-worker-1   Ready    <none>               6m    v1.36.4+rke2r1   10.10.1.21
+rke2-worker-2   Ready    <none>               4m    v1.36.4+rke2r1   10.10.1.22
+rke2-worker-3   Ready    <none>               2m    v1.36.4+rke2r1   10.10.1.23
 ```
 
-Label the workers. The `worker` role is cosmetic. `ingress-ready=true` on worker-1 is **not** cosmetic: Phase 3 pins Traefik to that node because it holds the public EIP.
+Label the workers. The `worker` role is cosmetic. `ingress-ready=true` on worker-1 is **not** cosmetic: Phase 4 pins Traefik to that node because it holds the public EIP.
 
 ```bash
 for w in rke2-worker-1 rke2-worker-2 rke2-worker-3; do
@@ -544,7 +478,7 @@ The kubeconfig holds cluster-admin credentials. Keep it in `~/.kube`, **outside*
 
 > There's no load balancer in front of the API, so kubectl talks to master-1 only. With 2 masters that doesn't matter: if master-1 is down, etcd has lost quorum anyway (Part 12). Once you have 3 masters, you can reach master-2 through worker-1's EIP with an SSH tunnel. `127.0.0.1` is always in the API certificate:
 > ```bash
-> ssh -N -L 6443:<MASTER2_PRIVATE_IP>:6443 rke2-worker-1 &
+> ssh -N -L 6443:10.10.1.12:6443 rke2-worker-1 &
 > kubectl --server https://127.0.0.1:6443 get nodes
 > ```
 > The proper fix is an NLB in front of the masters. It's on the enhancement list.
@@ -559,14 +493,14 @@ RKE2 ships **no** StorageClass, so the postgres StatefulSet's PVC would stay `Pe
 kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.37/deploy/local-path-storage.yaml
 kubectl -n local-path-storage rollout status deploy/local-path-provisioner
 
-# Make it the default, so charts that don't name a class (Harbor, Jenkins in phase 3) use it
+# Make it the default, so charts that don't name a class (Harbor, OpenBao in later phases) use it
 kubectl patch storageclass local-path \
   -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
 kubectl get storageclass
 # local-path (default)   rancher.io/local-path   Delete   WaitForFirstConsumer
 ```
 
-- This is a `kubectl apply` of the official manifest, because the project doesn't publish a Helm repository. Everything from phase 3 on is Helm.
+- This is a `kubectl apply` of the official manifest, because the project doesn't publish a Helm repository. Everything from phase 4 on is Helm.
 - Data lives in `/opt/local-path-provisioner/` on the node's root disk. **A volume is tied to its node:** if that node dies, the pod can't move. That's fine for a lab, and it's why Longhorn is on the enhancement list.
 
 ---
@@ -586,7 +520,7 @@ docker images 'mini-status-hub/*:0.1.0'
 
 ### 11.2 Copy the images into each worker's containerd
 
-There's no registry yet (Harbor comes in phase 3), so you hand the images to containerd directly. The pods use `imagePullPolicy: IfNotPresent`, so the kubelet uses the local copy and never tries to pull.
+There's no registry yet (Harbor comes in phase 8), so you hand the images to containerd directly. The pods use `imagePullPolicy: IfNotPresent`, so the kubelet uses the local copy and never tries to pull.
 
 ```bash
 docker save mini-status-hub/frontend:0.1.0 mini-status-hub/api:0.1.0 mini-status-hub/stats:0.1.0 \
@@ -619,13 +553,13 @@ ssh rke2-worker-1 'sudo /var/lib/rancher/rke2/bin/crictl \
 
 ```bash
 cd ..                                              # back to the repo root
-kubectl apply -f k8s/phase2/00-namespace.yaml
+kubectl apply -f k8s/app-manifests/00-namespace.yaml
 
 # The DB password lives only in the cluster, never in git
 kubectl -n mini-status-hub create secret generic postgres-credentials \
   --from-literal=password="$(openssl rand -hex 16)"
 
-kubectl apply -f k8s/phase2/
+kubectl apply -f k8s/app-manifests/
 kubectl -n mini-status-hub rollout status statefulset/postgres
 kubectl -n mini-status-hub rollout status deploy/stats
 kubectl -n mini-status-hub rollout status deploy/api
@@ -667,7 +601,7 @@ RESULT: all checks passed
 Open **http://\<WORKER1_EIP\>:30080** in your browser. NodePorts listen on every node, so any worker IP works. Compared with Phase 1:
 - The **Kubernetes** card is green and the **Pods** table lists all 7 pods and their nodes.
 - **Served by** shows pod names, and they change between refreshes as the Services load-balance.
-- The **OpenBao** card is red (source `env`). That's expected: OpenBao arrives in phase 3, and phase 4 wires up Kubernetes auth.
+- The **OpenBao** card is red (source `env`). That's expected: OpenBao arrives in phase 7, and phase 9 wires up Kubernetes auth.
 
 ### 11.5 Demo checks (good for the video)
 
@@ -691,7 +625,7 @@ kubectl auth can-i delete pods -n mini-status-hub --as=system:serviceaccount:min
 kubectl auth can-i list pods   -n kube-system     --as=system:serviceaccount:mini-status-hub:stats   # no
 ```
 
-Leave the app running. Phase 3 doesn't touch it, and phase 4 replaces these manifests with the Helm chart.
+Leave the app running. Phase 4 puts it on your domain through Traefik, and phase 9 replaces these manifests with the Helm chart deployed by Argo CD.
 
 ---
 
@@ -704,7 +638,11 @@ This makes the quorum problem visible on camera. It's safe: the cluster recovers
 while true; do date +%T; kubectl get nodes --request-timeout=3s 2>&1 | tail -n +2 | head -5; sleep 3; done
 ```
 
-In the **EC2 console, stop `rke2-master-2`** (not master-1: your kubeconfig points at master-1).
+**Stop `rke2-master-2`** (not master-1: your kubeconfig points at master-1). Use the EC2 console, or from `terraform-aws/environments/dev`:
+
+```bash
+aws ec2 stop-instances --instance-ids $(terraform output -json nodes | jq -r '.["rke2-master-2"].id')
+```
 
 What happens:
 - Within a few seconds `kubectl` starts failing or timing out, **even though master-1 is still running**. etcd on master-1 is alone, 1 of 2 members isn't a majority, so etcd refuses writes and reads, and the API server goes unhealthy.
@@ -716,7 +654,7 @@ On master-1 you can see it directly:
 sudo journalctl -u rke2-server -n 30 --no-pager | grep -i -E 'quorum|leader|etcd'
 ```
 
-**Start `rke2-master-2` again.** Its public IP changes, so update `~/.ssh/config`. etcd regains quorum and kubectl recovers within a minute or two.
+**Start `rke2-master-2` again** (console, or `aws ec2 start-instances --instance-ids …` with the same ID). etcd regains quorum and kubectl recovers within a minute or two. Its public IP changed (no EIP), so refresh your SSH config as in [Phase 2, Step 9](phase-2-aws-infra-terraform.md#step-9-stop-start-and-destroy).
 
 > The lesson: with 2 masters, **either** one failing stops the control plane, so it's twice the failure surface of 1 master. Use 1, 3 or 5 servers.
 
@@ -724,14 +662,19 @@ sudo journalctl -u rke2-server -n 30 --no-pager | grep -i -E 'quorum|leader|etcd
 
 ## Adding a third master
 
-This is the fix: one more t3.large (`rke2-master-3`, same security group, 50 GB gp3).
+This is the fix: one more master. Terraform makes it a one-line change.
 
-1. Run the [Part 3](#part-3-prepare-all-five-nodes) prep on it, and add its line to `/etc/hosts` on **all** nodes.
-2. On master-1 and master-2, add `<MASTER3_PRIVATE_IP>` and `rke2-master-3` to `tls-san` in `/etc/rancher/rke2/config.yaml`, then restart them **one at a time**, waiting for `Ready` in between:
+1. In `terraform-aws/environments/dev/terraform.tfvars`, add to `nodes`:
+   `rke2-master-3 = { role = "master", instance_type = "t3.large", subnet = "public-a", private_ip = "10.10.1.13", root_volume_size = 50 }`
+   then `terraform plan` (expect **only** additions) and `terraform apply`. Existing nodes are not touched.
+2. The new node's `/etc/hosts` lists all six nodes, but the existing five don't know the new one yet. On each of them:
+   `echo "10.10.1.13 rke2-master-3" | sudo tee -a /etc/hosts`
+3. Run the [Part 3](#part-3-prepare-all-five-nodes) prep on master-3.
+4. On master-1 and master-2, add `10.10.1.13` and `rke2-master-3` to `tls-san` in `/etc/rancher/rke2/config.yaml`, then restart them **one at a time**, waiting for `Ready` in between:
    `sudo systemctl restart rke2-server`
-3. Install master-3 exactly like [Part 5](#part-5-join-master-2), with `node-name: rke2-master-3` and the extended `tls-san` list.
-4. Verify that `etcdctl … member list -w table` shows **3** members.
-5. Repeat the Part 12 demo: stop any one master. kubectl keeps working (as long as it isn't the one your kubeconfig points at), because 2 of 3 is still a majority.
+5. Install master-3 exactly like [Part 5](#part-5-join-master-2), with `node-name: rke2-master-3` and the extended `tls-san` list.
+6. Verify that `etcdctl … member list -w table` shows **3** members.
+7. Repeat the Part 12 demo: stop any one master. kubectl keeps working (as long as it isn't the one your kubeconfig points at), because 2 of 3 is still a majority.
 
 ---
 
@@ -778,7 +721,8 @@ kubectl delete node rke2-worker-2
 | Symptom | Check | Usual cause |
 |---|---|---|
 | master-2 or a worker never appears | `sudo journalctl -u rke2-server` / `rke2-agent -n 50` on that node | Wrong token, wrong IP, or 9345 blocked |
-| `connection refused` on join | `nc -zv <MASTER1_PRIVATE_IP> 9345` from the node | Self-referencing SG rule missing |
+| `connection refused` on join | `nc -zv 10.10.1.11 9345` from the node | rke2-server not running on master-1, or the security group changed (`terraform plan` should show no changes) |
+| Hostname is still `ip-10-10-1-x` | `cloud-init status --long`, `sudo tail -50 /var/log/cloud-init-output.log` | cloud-init failed or hasn't finished; fix before installing RKE2 |
 | master-2 fails with a config mismatch error | Diff both `config.yaml` files | `cni` / `ingress-controller` / CIDRs differ between servers |
 | A node goes `NotReady` after joining | `kubectl describe node <node>` | Canal failing: check 8472/udp and the `rke2-canal` pod logs |
 | Pods can't reach pods on other nodes | Part 8 pod-IP test | **UDP 8472 blocked** |
@@ -798,8 +742,8 @@ From a node:
 ```bash
 sudo systemctl status rke2-server            # or rke2-agent
 sudo journalctl -u rke2-agent -f
-nc -zv <MASTER1_PRIVATE_IP> 9345
-nc -zv <MASTER1_PRIVATE_IP> 6443
+nc -zv 10.10.1.11 9345
+nc -zv 10.10.1.11 6443
 ```
 
 From master-1:
@@ -825,9 +769,9 @@ sudo /usr/local/bin/rke2-agent-uninstall.sh                       # on a worker
 
 ## Build order (checklist)
 
-1. ☐ Security group `rke2-nodes`: your-IP rules plus the self-referencing rule
-2. ☐ Launch 5 × t3.large Ubuntu 24.04 x86; allocate and associate 2 EIPs (master-1, worker-1)
-3. ☐ Fill in the IP table; add the `~/.ssh/config` entries
+1. ☐ [Phase 2](phase-2-aws-infra-terraform.md) done: `terraform apply`, SSH config generated, `ssh rke2-master-1` works
+2. ☐ Note `<MASTER1_EIP>` and `<WORKER1_EIP>` from `terraform output`
+3. ☐ Hostname and `/etc/hosts` correct on all 5 (cloud-init)
 4. ☐ Part 3 prep on all 5 (parallel tabs)
 5. ☐ master-1: install, `Ready`, save the token
 6. ☐ master-2: join, both `Ready`, **etcd 2 members**
@@ -835,7 +779,7 @@ sudo /usr/local/bin/rke2-agent-uninstall.sh                       # on a worker
 8. ☐ **Cross-node networking test** (the real validation)
 9. ☐ Laptop kubectl via `<MASTER1_EIP>`
 10. ☐ local-path StorageClass (default)
-11. ☐ Import the images, apply `k8s/phase2/`, smoke test passes, UI in the browser
+11. ☐ Import the images, apply `k8s/app-manifests/`, smoke test passes, UI in the browser
 12. ☐ Part 12 quorum demo (optional)
 
 ---
@@ -848,7 +792,7 @@ sudo /usr/local/bin/rke2-agent-uninstall.sh                       # on a worker
 |---|---|
 | `/etc/rancher/rke2/config.yaml` | Node configuration |
 | `/etc/rancher/rke2/rke2.yaml` | Admin kubeconfig (masters) |
-| `/etc/rancher/rke2/registries.yaml` | Registry mirrors/auth: Harbor goes here in phase 3 |
+| `/etc/rancher/rke2/registries.yaml` | Registry mirrors/auth: Harbor credentials can go here (phase 8) |
 | `/var/lib/rancher/rke2/bin/` | `kubectl`, `crictl`, `ctr` |
 | `/var/lib/rancher/rke2/server/node-token` | Join token (masters) |
 | `/var/lib/rancher/rke2/server/db/snapshots/` | etcd snapshots (masters) |
@@ -866,7 +810,7 @@ sudo /usr/local/bin/rke2-agent-uninstall.sh                       # on a worker
 | Cluster DNS | `10.43.0.10` | CoreDNS |
 | Cluster domain | `cluster.local` | Internal DNS suffix |
 
-The default AWS VPC is `172.31.0.0/16`, so there's no overlap. If your VPC uses `10.42.x` or `10.43.x`, set `cluster-cidr` and `service-cidr` in **both** masters' `config.yaml` before the first start.
+The Terraform VPC is `10.10.0.0/16`, so there's no overlap. If your VPC uses `10.42.x` or `10.43.x`, set `cluster-cidr` and `service-cidr` in **both** masters' `config.yaml` before the first start.
 
 ### systemd units
 
@@ -887,4 +831,4 @@ The default AWS VPC is `172.31.0.0/16`, so there's no overlap. If your VPC uses 
 
 ---
 
-**Next:** Phase 3, the platform layer with Helm (Traefik, MetalLB, OpenBao, Harbor, Jenkins).
+**Next:** Phase 4, Traefik ingress and your domain in Cloudflare DNS (guide coming next).

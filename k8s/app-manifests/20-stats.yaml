@@ -1,5 +1,5 @@
 # stats: needs to list pods in its namespace, so it gets its own ServiceAccount + Role.
-# OpenBao is not installed until phase 3, so BAO_AUTH=none (config comes from env).
+# OpenBao is not installed until phase 7, so BAO_AUTH=none (config comes from env).
 apiVersion: v1
 kind: ServiceAccount
 metadata:

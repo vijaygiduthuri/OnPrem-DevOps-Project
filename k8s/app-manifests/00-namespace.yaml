@@ -1,0 +1,8 @@
+# Phase 3: plain manifests to prove the app runs on RKE2.
+# Phase 9 replaces all of these with the Helm chart in helm/app/ (deployed by Argo CD).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mini-status-hub
+  labels:
+    app.kubernetes.io/part-of: mini-status-hub

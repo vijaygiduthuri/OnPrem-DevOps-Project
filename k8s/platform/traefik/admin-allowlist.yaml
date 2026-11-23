@@ -1,0 +1,17 @@
+# Shared "only my IP" rule for admin UIs (Argo CD, OpenBao, Headlamp, test routes).
+# Replace <MY_IP> with your public IP (curl -s https://checkip.amazonaws.com).
+# Add more entries (office, VPN) as extra list items.
+#
+# Use it from another namespace:
+#   Ingress annotation:  traefik.ingress.kubernetes.io/router.middlewares: traefik-admin-allowlist@kubernetescrd
+#   IngressRoute:        middlewares: [{ name: admin-allowlist, namespace: traefik }]
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: admin-allowlist
+  namespace: traefik
+spec:
+  ipAllowList:
+    sourceRange:
+      - <MY_IP>/32
+    rejectStatusCode: 404   # don't even reveal that the admin UI exists

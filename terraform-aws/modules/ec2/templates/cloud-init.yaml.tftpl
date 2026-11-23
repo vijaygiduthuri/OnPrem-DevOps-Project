@@ -1,0 +1,15 @@
+#cloud-config
+# Rendered by Terraform for each node (modules/ec2). Runs once, at first boot.
+
+# Node name = hostname = Kubernetes node name. cloud-init re-applies it on every
+# boot, so it never falls back to ip-10-10-x-x.
+hostname: ${hostname}
+preserve_hostname: false
+
+# Every node can resolve every other node by name (private IPs).
+write_files:
+  - path: /etc/hosts
+    append: true
+    content: |
+      # RKE2 cluster nodes (added by Terraform / cloud-init)
+      ${indent(6, hosts_entries)}

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Smoke test for Mini Status Hub. Works against any base URL:
 #   ./smoke-test.sh                          # local docker compose (http://localhost:8080)
-#   SKIP_OPENBAO=1 ./smoke-test.sh http://<node-ip>:30080   # NodePort on RKE2 (phase 2, no OpenBao yet)
-#   ./smoke-test.sh http://<ec2-ip>          # through Traefik (phase 4)
+#   SKIP_OPENBAO=1 ./smoke-test.sh http://<node-ip>:30080   # NodePort on RKE2 (phase 3, no OpenBao yet)
+#   ./smoke-test.sh https://<domain>         # through Traefik (phase 9)
 set -euo pipefail
 
 BASE_URL="${1:-http://localhost:8080}"

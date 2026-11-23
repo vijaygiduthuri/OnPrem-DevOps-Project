@@ -1,0 +1,78 @@
+# Traefik ingress controller - Phase 4
+# Chart: traefik/traefik 42.3.1 (Traefik v3.7.17)
+# Install: helm upgrade --install traefik traefik/traefik --version 42.3.1 \
+#            -n traefik --create-namespace -f helm/platform/traefik/values.yaml
+#
+# Design: one Traefik pod on rke2-worker-1 (the node with the Elastic IP),
+# listening directly on the node's ports 80/443 via hostPort. No LoadBalancer
+# Service is needed (there is no cloud or MetalLB load balancer in this cluster).
+
+deployment:
+  kind: Deployment
+  replicas: 1
+
+# Pin to the node labelled in phase 3: kubectl label node rke2-worker-1 ingress-ready=true
+nodeSelector:
+  ingress-ready: "true"
+
+# With hostPort, the old pod holds ports 80/443 until it stops, so a surge pod
+# could never start. Replace the pod instead (a few seconds of downtime on upgrade).
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 1
+    maxSurge: 0
+
+ports:
+  web:
+    port: 8000        # container port (non-root, so no privileged ports inside)
+    hostPort: 80      # node port 80 -> container 8000
+  websecure:
+    port: 8443
+    hostPort: 443     # node port 443 -> container 8443
+    # TLS is enabled by default on this entrypoint; phase 5 adds the certificate.
+
+# The chart defaults to a LoadBalancer Service, which would stay <pending> forever here.
+service:
+  spec:
+    type: ClusterIP
+
+ingressClass:
+  enabled: true
+  isDefaultClass: true    # Ingresses without ingressClassName use Traefik
+
+providers:
+  kubernetesIngress:
+    enabled: true
+    # No LoadBalancer IP to publish into Ingress status.
+    publishedService:
+      enabled: false
+  kubernetesCRD:
+    enabled: true
+    # IngressRoutes in other namespaces (argocd, openbao, ...) reference the shared
+    # admin-allowlist Middleware in the traefik namespace.
+    allowCrossNamespace: true
+
+# Gateway API objects are not used in this project.
+gateway:
+  enabled: false
+gatewayClass:
+  enabled: false
+
+# The dashboard stays on the internal "traefik" entrypoint (not exposed);
+# open it with kubectl port-forward (see docs/phase-4-traefik-dns.md).
+ingressRoute:
+  dashboard:
+    enabled: true
+
+log:
+  level: INFO
+accessLog:
+  enabled: true     # one line per request: handy for demos and for checking client IPs
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
