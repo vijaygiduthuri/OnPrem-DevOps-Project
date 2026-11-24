@@ -4,10 +4,27 @@
 
 **Versions:** Headlamp chart `0.46.0` (Headlamp `v0.46.0`)
 
-```
-browser ──► https://vijaygiduthuri.com/headlamp ──► Traefik (your IP only, /headlamp → /headlamp/) ──► Headlamp
-                                                                                                          │
-                                         you log in with a ServiceAccount token ───► Kubernetes API ◄────┘
+```mermaid
+flowchart LR
+    you(["🔑 You<br/>browser"]):::person
+    traefik["Traefik<br/>your IP only<br/>/headlamp → /headlamp/"]:::edge
+    hl["Headlamp<br/>(no admin rights itself)"]:::platform
+    tok{{"token of<br/>headlamp-admin"}}:::secret
+    api["Kubernetes API"]:::infra
+
+    you --> traefik
+    traefik --> hl
+    tok -. "pasted at login" .-> hl
+    hl -- "requests with<br/>your token" --> api
+
+    classDef person   fill:#FFE0B2,stroke:#E65100,color:#1a1a1a
+    classDef github   fill:#C5CAE9,stroke:#283593,color:#1a1a1a
+    classDef dns      fill:#FFF59D,stroke:#F9A825,color:#1a1a1a
+    classDef infra    fill:#CFD8DC,stroke:#37474F,color:#1a1a1a
+    classDef edge     fill:#B2EBF2,stroke:#00838F,color:#1a1a1a
+    classDef platform fill:#D1C4E9,stroke:#4527A0,color:#1a1a1a
+    classDef secret   fill:#F8BBD0,stroke:#AD1457,color:#1a1a1a
+    classDef app      fill:#C8E6C9,stroke:#2E7D32,color:#1a1a1a
 ```
 
 **Result:** Headlamp at `https://vijaygiduthuri.com/headlamp` (your IP only), logged in as `headlamp-admin`.

@@ -4,10 +4,26 @@ Get a free, trusted certificate for your domain, so the site opens with 🔒 **h
 
 **Versions:** cert-manager `v1.21.3` · Let's Encrypt · Traefik chart `42.3.1`
 
-```
-cert-manager ──asks──► Let's Encrypt: "certificate for vijaygiduthuri.com?"
-Let's Encrypt ──checks──► http://vijaygiduthuri.com/.well-known/acme-challenge/...  (served via Traefik)
-Let's Encrypt ──issues──► certificate ──stored as secret──► Traefik uses it for every https:// route
+```mermaid
+sequenceDiagram
+    autonumber
+    box rgba(0,131,143,0.15) Your cluster
+        participant CM as cert-manager
+        participant T as Traefik
+    end
+    box rgba(249,168,37,0.15) Internet
+        participant LE as Let's Encrypt
+        actor B as Browser
+    end
+
+    CM->>LE: please issue a certificate for vijaygiduthuri.com
+    LE->>T: fetch /.well-known/acme-challenge/token (port 80)
+    T-->>LE: answer from cert-manager's temporary pod
+    LE->>CM: certificate (valid 90 days)
+    CM->>T: saved as Secret domain-tls = Traefik's default certificate
+    B->>T: vijaygiduthuri.com over HTTPS
+    T-->>B: 🔒 trusted certificate
+    Note over CM,LE: renewed automatically 30 days before it expires
 ```
 
 **How Let's Encrypt checks you own the domain (HTTP-01):** it downloads a temporary file from your domain over port 80. No Cloudflare API token needed.

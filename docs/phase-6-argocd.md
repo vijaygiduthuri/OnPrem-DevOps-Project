@@ -4,11 +4,32 @@ Install **Argo CD**: it watches a Git repo and keeps the cluster the same as wha
 
 **Versions:** Argo CD chart `10.15.0` (Argo CD `v3.6.1`) · CLI `v3.6.1`
 
-```
-browser / argocd CLI ──► https://vijaygiduthuri.com/argocd ──► Traefik (your IP only) ──► argocd-server
-                                                                                              │
-Git repo  ◄──── Argo CD reads ────────────────────────────────────────────────────────────────┘
-          ────► deploys into the cluster, and fixes anything changed by hand
+```mermaid
+flowchart LR
+    you(["👩‍💻 You<br/>browser · argocd CLI"]):::person
+    traefik["Traefik<br/>/argocd · your IP only"]:::edge
+    argocd["Argo CD<br/>admin / admin@123"]:::platform
+    git[("Git repo<br/>demo: podinfo (public)")]:::github
+
+    subgraph K8S["Cluster"]
+        demo["podinfo-demo<br/>pods · service · HPA"]:::app
+    end
+
+    you --> traefik
+    traefik --> argocd
+    git -- "reads" --> argocd
+    argocd -- "deploys<br/>+ self-heals" --> demo
+
+    style K8S fill:#43A0471A,stroke:#43A047
+
+    classDef person   fill:#FFE0B2,stroke:#E65100,color:#1a1a1a
+    classDef github   fill:#C5CAE9,stroke:#283593,color:#1a1a1a
+    classDef dns      fill:#FFF59D,stroke:#F9A825,color:#1a1a1a
+    classDef infra    fill:#CFD8DC,stroke:#37474F,color:#1a1a1a
+    classDef edge     fill:#B2EBF2,stroke:#00838F,color:#1a1a1a
+    classDef platform fill:#D1C4E9,stroke:#4527A0,color:#1a1a1a
+    classDef secret   fill:#F8BBD0,stroke:#AD1457,color:#1a1a1a
+    classDef app      fill:#C8E6C9,stroke:#2E7D32,color:#1a1a1a
 ```
 
 **Result:** Argo CD UI at `https://vijaygiduthuri.com/argocd` (only from your IP), login **admin / admin@123**, CLI logged in, and a demo app deployed from Git.

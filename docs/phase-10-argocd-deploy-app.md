@@ -2,16 +2,44 @@
 
 Argo CD reads the app's Helm chart (`helm/app`) from your **private** GitHub repo and deploys it. From now on, every pipeline run (Phase 9) updates the live app by itself.
 
-```
-you: git push (app/...)
-        │
-        ▼
-GitHub Actions (Phase 9) ── build + push to Harbor ── commit helm/app/values.yaml (tag: <sha>)
-                                                              │
-Argo CD  ◄── reads the repo with your GitHub token ───────────┘  (checks every ~3 minutes)
-   │
-   ▼
-namespace mini-status-hub: frontend, api, stats, postgres   ──►  https://vijaygiduthuri.com/
+```mermaid
+flowchart LR
+    dev(["👩‍💻 git push"]):::person
+    gha["GitHub Actions<br/>(Phase 9)"]:::github
+    repo[("GitHub repo<br/>helm/app · values.yaml")]:::github
+    tok{{"repo Secret<br/>GitHub token"}}:::secret
+    argocd["Argo CD<br/>app: mini-status-hub"]:::platform
+    harbor["Harbor"]:::platform
+
+    subgraph NS["ns mini-status-hub"]
+        fe["frontend"]:::app
+        api["api"]:::app
+        stats["stats"]:::app
+        pg[("postgres")]:::app
+    end
+    user(["🌐 vijaygiduthuri.com"]):::person
+
+    dev -- "push" --> repo
+    repo -- "triggers" --> gha
+    gha -- "images" --> harbor
+    gha -. "tag commit" .-> repo
+    repo -- "checked every ~3 min" --> argocd
+    tok -. "credentials" .-> argocd
+    argocd -- "sync + self-heal" --> NS
+    harbor -. "image pull" .-> NS
+    fe --> api --> stats --> pg
+    NS --> user
+
+    style NS fill:#2E7D321A,stroke:#2E7D32
+
+    classDef person   fill:#FFE0B2,stroke:#E65100,color:#1a1a1a
+    classDef github   fill:#C5CAE9,stroke:#283593,color:#1a1a1a
+    classDef dns      fill:#FFF59D,stroke:#F9A825,color:#1a1a1a
+    classDef infra    fill:#CFD8DC,stroke:#37474F,color:#1a1a1a
+    classDef edge     fill:#B2EBF2,stroke:#00838F,color:#1a1a1a
+    classDef platform fill:#D1C4E9,stroke:#4527A0,color:#1a1a1a
+    classDef secret   fill:#F8BBD0,stroke:#AD1457,color:#1a1a1a
+    classDef app      fill:#C8E6C9,stroke:#2E7D32,color:#1a1a1a
 ```
 
 **Result:** the app live at **https://vijaygiduthuri.com** (all cards green), deployed and kept up to date by Argo CD.

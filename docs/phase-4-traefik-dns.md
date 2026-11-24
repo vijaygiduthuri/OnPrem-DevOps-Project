@@ -4,12 +4,35 @@ Point your domain at the cluster and install **Traefik**, the "front door" that 
 
 **Versions:** Traefik chart `42.3.1` (Traefik `v3.7.17`) · Helm `v4.3.1`
 
-```
-browser ──► <domain> (Cloudflare DNS) ──► <WORKER1_EIP> :80/:443
-                                              │
-                                   Traefik on rke2-worker-1
-                                   ├── /          → Mini Status Hub
-                                   └── /argocd, /openbao, /headlamp (later, your IP only)
+```mermaid
+flowchart LR
+    user(["🌐 Browser"]):::person
+    cf["Cloudflare DNS<br/>vijaygiduthuri.com<br/>*.vijaygiduthuri.com"]:::dns
+
+    subgraph W1["rke2-worker-1 (Elastic IP)"]
+        traefik["Traefik<br/>hostPort 80 / 443"]:::edge
+    end
+
+    allow{{"admin allowlist<br/>your IP only"}}:::secret
+    app["Mini Status Hub<br/>/"]:::app
+    admin["Admin UIs (later phases)<br/>/argocd · /openbao · /headlamp"]:::platform
+
+    user -- "vijaygiduthuri.com" --> cf
+    cf -- "A records<br/>WORKER1_EIP" --> traefik
+    traefik -- "/" --> app
+    traefik --> allow
+    allow --> admin
+
+    style W1 fill:#00838F1A,stroke:#00838F
+
+    classDef person   fill:#FFE0B2,stroke:#E65100,color:#1a1a1a
+    classDef github   fill:#C5CAE9,stroke:#283593,color:#1a1a1a
+    classDef dns      fill:#FFF59D,stroke:#F9A825,color:#1a1a1a
+    classDef infra    fill:#CFD8DC,stroke:#37474F,color:#1a1a1a
+    classDef edge     fill:#B2EBF2,stroke:#00838F,color:#1a1a1a
+    classDef platform fill:#D1C4E9,stroke:#4527A0,color:#1a1a1a
+    classDef secret   fill:#F8BBD0,stroke:#AD1457,color:#1a1a1a
+    classDef app      fill:#C8E6C9,stroke:#2E7D32,color:#1a1a1a
 ```
 
 **Result:** the app opens at `http://<domain>/`.

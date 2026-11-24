@@ -4,11 +4,33 @@ Run your own **image registry** in the cluster. GitHub Actions will push the app
 
 **Versions:** Harbor chart `1.19.4` (Harbor `v2.15.4`)
 
-```
-GitHub Actions ──docker push──►  https://harbor.vijaygiduthuri.com/v2/...   PUBLIC  (needs a robot login)
-your browser   ──────────────►  https://harbor.vijaygiduthuri.com/           YOUR IP ONLY (UI + API)
-cluster nodes  ──image pull───►  /v2/...  with the "pull" robot
-https://vijaygiduthuri.com/harbor  ──redirect──►  https://harbor.vijaygiduthuri.com/
+```mermaid
+flowchart LR
+    gha["GitHub Actions<br/>robot: ci (push)"]:::github
+    nodes["Cluster nodes<br/>robot: pull"]:::app
+    you(["🔑 You<br/>admin / Admin@12345"]):::person
+    short["vijaygiduthuri.com/harbor"]:::dns
+
+    subgraph HB["harbor.vijaygiduthuri.com"]
+        reg["/v2 · /service<br/>registry: PUBLIC (login needed)"]:::platform
+        ui["/ UI · /api<br/>YOUR IP ONLY"]:::platform
+    end
+
+    gha -- "docker push" --> reg
+    nodes -- "image pull" --> reg
+    you --> ui
+    short -- "redirect" --> ui
+
+    style HB fill:#5E35B11A,stroke:#5E35B1
+
+    classDef person   fill:#FFE0B2,stroke:#E65100,color:#1a1a1a
+    classDef github   fill:#C5CAE9,stroke:#283593,color:#1a1a1a
+    classDef dns      fill:#FFF59D,stroke:#F9A825,color:#1a1a1a
+    classDef infra    fill:#CFD8DC,stroke:#37474F,color:#1a1a1a
+    classDef edge     fill:#B2EBF2,stroke:#00838F,color:#1a1a1a
+    classDef platform fill:#D1C4E9,stroke:#4527A0,color:#1a1a1a
+    classDef secret   fill:#F8BBD0,stroke:#AD1457,color:#1a1a1a
+    classDef app      fill:#C8E6C9,stroke:#2E7D32,color:#1a1a1a
 ```
 
 **Result:** Harbor UI (login **admin / Admin@12345**), a private project `mini-status-hub`, two robot accounts (`ci` = push, `pull` = pull only), and a tested push + pull.

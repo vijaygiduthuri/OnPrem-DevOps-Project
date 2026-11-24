@@ -12,6 +12,47 @@ Terraform creates the network and five Ubuntu 24.04 VMs for the cluster.
 | rke2-worker-2 | 10.10.1.22 | |
 | rke2-worker-3 | 10.10.1.23 | |
 
+```mermaid
+flowchart LR
+    you(["👩‍💻 You<br/>terraform apply"]):::person
+    tf["Terraform<br/>terraform-aws/"]:::infra
+    net(["🌐 Internet"]):::person
+
+    subgraph AWS["AWS · VPC 10.10.0.0/16"]
+        igw["Internet gateway<br/>+ route table"]:::infra
+        subgraph SUB["Subnet 10.10.1.0/24"]
+            subgraph M["Masters"]
+                m1["rke2-master-1<br/>10.10.1.11 · Elastic IP"]:::platform
+                m2["rke2-master-2<br/>10.10.1.12"]:::platform
+            end
+            subgraph W["Workers"]
+                w1["rke2-worker-1<br/>10.10.1.21 · Elastic IP"]:::app
+                w2["rke2-worker-2<br/>10.10.1.22"]:::app
+                w3["rke2-worker-3<br/>10.10.1.23"]:::app
+            end
+        end
+    end
+
+    you --> tf
+    tf -- "creates" --> AWS
+    net --> igw
+    igw --> SUB
+
+    style AWS fill:#FF99001A,stroke:#FF9900
+    style SUB fill:#37474F1A,stroke:#37474F
+    style M   fill:#5E35B11A,stroke:#5E35B1
+    style W   fill:#2E7D321A,stroke:#2E7D32
+
+    classDef person   fill:#FFE0B2,stroke:#E65100,color:#1a1a1a
+    classDef github   fill:#C5CAE9,stroke:#283593,color:#1a1a1a
+    classDef dns      fill:#FFF59D,stroke:#F9A825,color:#1a1a1a
+    classDef infra    fill:#CFD8DC,stroke:#37474F,color:#1a1a1a
+    classDef edge     fill:#B2EBF2,stroke:#00838F,color:#1a1a1a
+    classDef platform fill:#D1C4E9,stroke:#4527A0,color:#1a1a1a
+    classDef secret   fill:#F8BBD0,stroke:#AD1457,color:#1a1a1a
+    classDef app      fill:#C8E6C9,stroke:#2E7D32,color:#1a1a1a
+```
+
 **Security group:** all traffic between the nodes, all traffic from your IP, ports 80/443 from the internet.
 
 **Cost:** about $10/day while running. Destroy or stop when not in use.

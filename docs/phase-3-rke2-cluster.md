@@ -12,11 +12,38 @@ Install Kubernetes (RKE2) by hand on the 5 VMs from [Phase 2](phase-2-aws-infra-
 | rke2-worker-2 | 10.10.1.22 | worker |
 | rke2-worker-3 | 10.10.1.23 | worker |
 
-```
-        rke2-master-1  ◄──►  rke2-master-2        masters: run Kubernetes itself
-              └─────────┬─────────┘
-       ┌────────────────┼────────────────┐
-  rke2-worker-1    rke2-worker-2    rke2-worker-3   workers: run your apps
+```mermaid
+flowchart LR
+    laptop(["💻 Your laptop<br/>kubectl"]):::person
+
+    subgraph RKE2["RKE2 cluster"]
+        subgraph CP["Masters (control plane)"]
+            m1["rke2-master-1<br/>10.10.1.11 · API :6443"]:::platform
+            m2["rke2-master-2<br/>10.10.1.12"]:::platform
+        end
+        subgraph WK["Workers (your apps)"]
+            w1["rke2-worker-1<br/>10.10.1.21"]:::app
+            w2["rke2-worker-2<br/>10.10.1.22"]:::app
+            w3["rke2-worker-3<br/>10.10.1.23"]:::app
+        end
+    end
+
+    laptop -- "API :6443<br/>(master-1 Elastic IP)" --> m1
+    m1 <-- "etcd sync" --> m2
+    m1 -- "workers join :9345<br/>pods scheduled" --> WK
+
+    style RKE2 fill:#43A0471A,stroke:#43A047
+    style CP   fill:#5E35B11A,stroke:#5E35B1
+    style WK   fill:#2E7D321A,stroke:#2E7D32
+
+    classDef person   fill:#FFE0B2,stroke:#E65100,color:#1a1a1a
+    classDef github   fill:#C5CAE9,stroke:#283593,color:#1a1a1a
+    classDef dns      fill:#FFF59D,stroke:#F9A825,color:#1a1a1a
+    classDef infra    fill:#CFD8DC,stroke:#37474F,color:#1a1a1a
+    classDef edge     fill:#B2EBF2,stroke:#00838F,color:#1a1a1a
+    classDef platform fill:#D1C4E9,stroke:#4527A0,color:#1a1a1a
+    classDef secret   fill:#F8BBD0,stroke:#AD1457,color:#1a1a1a
+    classDef app      fill:#C8E6C9,stroke:#2E7D32,color:#1a1a1a
 ```
 
 > ⚠️ **2 masters is not "high availability".** Kubernetes' database (etcd) needs more than half of the masters alive. With 2, losing **either one** stops the cluster. Use 1, 3 or 5 masters. Step 10 shows this, and "Add a third master" fixes it.

@@ -4,13 +4,37 @@ Store passwords and settings in **OpenBao** (a secrets vault), and let **Externa
 
 **Versions:** OpenBao chart `0.30.6` (OpenBao `v2.7.2`) · External Secrets chart `2.14.0`
 
-```
-                    ┌──────────── OpenBao (3 pods, one per worker, Raft) ────────────┐
-your browser ──►    │  secret/mini-status-hub/config    (project_title, environment)  │
-/openbao → /ui/     │  secret/mini-status-hub/postgres  (password)                    │
-                    └───────────▲───────────────────────────────▲─────────────────────┘
-                                │ Kubernetes login              │ Kubernetes login
-                      External Secrets ──► Kubernetes Secret   stats service (Phase 10)
+```mermaid
+flowchart LR
+    you(["🔑 You<br/>/openbao · root token"]):::person
+
+    subgraph BAO["OpenBao (Raft)"]
+        b0["openbao-0"]:::secret
+        b1["openbao-1"]:::secret
+        b2["openbao-2"]:::secret
+    end
+
+    kv[("secret/mini-status-hub/<br/>config · postgres · harbor-pull")]:::secret
+    eso["External Secrets"]:::secret
+    ksec["Kubernetes Secret"]:::app
+    stats["stats service<br/>(Phase 10)"]:::app
+
+    you --> BAO
+    BAO --- kv
+    kv -- "k8s auth<br/>role external-secrets" --> eso
+    eso --> ksec
+    kv -- "k8s auth<br/>role stats" --> stats
+
+    style BAO fill:#AD14571A,stroke:#AD1457
+
+    classDef person   fill:#FFE0B2,stroke:#E65100,color:#1a1a1a
+    classDef github   fill:#C5CAE9,stroke:#283593,color:#1a1a1a
+    classDef dns      fill:#FFF59D,stroke:#F9A825,color:#1a1a1a
+    classDef infra    fill:#CFD8DC,stroke:#37474F,color:#1a1a1a
+    classDef edge     fill:#B2EBF2,stroke:#00838F,color:#1a1a1a
+    classDef platform fill:#D1C4E9,stroke:#4527A0,color:#1a1a1a
+    classDef secret   fill:#F8BBD0,stroke:#AD1457,color:#1a1a1a
+    classDef app      fill:#C8E6C9,stroke:#2E7D32,color:#1a1a1a
 ```
 
 **Result:** OpenBao UI at `https://vijaygiduthuri.com/openbao` (your IP only), the app's secrets stored, and a demo Secret synced into Kubernetes.

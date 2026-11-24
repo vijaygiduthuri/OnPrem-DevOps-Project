@@ -2,11 +2,37 @@
 
 Every time you change the app and push to GitHub, **GitHub Actions** builds the 3 images, pushes them to **Harbor**, and writes the new image tag into the app's **Helm chart**. Phase 10 then lets Argo CD deploy it.
 
-```
-git push (app/...) ──► GitHub Actions
-                         ├─ build frontend, api, stats      (in parallel)
-                         ├─ push harbor.vijaygiduthuri.com/mini-status-hub/<service>:<git sha>
-                         └─ commit helm/app/values.yaml     tag: "<git sha>"   ──► (Phase 10: Argo CD deploys it)
+```mermaid
+flowchart LR
+    dev(["👩‍💻 git push<br/>(changes in app/)"]):::person
+
+    subgraph BUILD["CI build (parallel)"]
+        b1["frontend"]:::github
+        b2["api"]:::github
+        b3["stats"]:::github
+    end
+
+    hb["Harbor<br/>mini-status-hub/service:SHA"]:::platform
+    up["GitHub Actions:<br/>update-tags"]:::github
+    repo[("helm/app/values.yaml<br/>tag: SHA")]:::github
+    cd["Argo CD<br/>(Phase 10)"]:::platform
+
+    dev --> BUILD
+    BUILD -- "push images" --> hb
+    hb -- "all 3 pushed" --> up
+    up -- "commit" --> repo
+    repo -.-> cd
+
+    style BUILD fill:#3949AB1A,stroke:#3949AB
+
+    classDef person   fill:#FFE0B2,stroke:#E65100,color:#1a1a1a
+    classDef github   fill:#C5CAE9,stroke:#283593,color:#1a1a1a
+    classDef dns      fill:#FFF59D,stroke:#F9A825,color:#1a1a1a
+    classDef infra    fill:#CFD8DC,stroke:#37474F,color:#1a1a1a
+    classDef edge     fill:#B2EBF2,stroke:#00838F,color:#1a1a1a
+    classDef platform fill:#D1C4E9,stroke:#4527A0,color:#1a1a1a
+    classDef secret   fill:#F8BBD0,stroke:#AD1457,color:#1a1a1a
+    classDef app      fill:#C8E6C9,stroke:#2E7D32,color:#1a1a1a
 ```
 
 **Result:** a green pipeline in the **Actions** tab, 3 images in Harbor tagged with the commit SHA, and an automatic `ci: deploy images <sha>` commit.

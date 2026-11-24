@@ -32,13 +32,39 @@ Work through the phases in order. Each one ends with a **Verify** section.
 
 ## CI/CD flow (phases 9 and 10)
 
-```
-git push (app/**) ─► GitHub Actions
-                      ├─ build 3 images (tag = short git SHA)
-                      ├─ push to harbor.<domain>/mini-status-hub/<service>:<sha>
-                      └─ commit helm/app/values.yaml  (image tag = <sha>)
-                                        │
-Argo CD (watches helm/app/ in the repo) ◄┘ ─► syncs ─► new pods on RKE2
+```mermaid
+sequenceDiagram
+    autonumber
+    box rgba(230,81,0,0.15) You
+        actor Dev as Developer
+    end
+    box rgba(40,53,147,0.15) GitHub
+        participant GH as GitHub repo
+        participant CI as GitHub Actions
+    end
+    box rgba(67,160,71,0.15) RKE2 cluster
+        participant HB as Harbor
+        participant CD as Argo CD
+        participant K8s as App pods
+    end
+
+    Dev->>GH: git push (change in app/)
+    rect rgba(40,53,147,0.10)
+        Note over GH,HB: CI (Phase 9)
+        GH->>CI: start pipeline
+        CI->>CI: build frontend, api, stats
+        CI->>HB: push images :<git sha>
+        CI->>GH: commit helm/app/values.yaml (tag = <git sha>)
+    end
+    rect rgba(67,160,71,0.10)
+        Note over GH,K8s: CD with Argo CD (Phase 10)
+        loop every ~3 minutes
+            CD->>GH: anything new in helm/app?
+        end
+        CD->>K8s: helm upgrade with the new tag
+        K8s->>HB: pull the new images
+    end
+    K8s-->>Dev: new version live at vijaygiduthuri.com
 ```
 
 ## Design decisions

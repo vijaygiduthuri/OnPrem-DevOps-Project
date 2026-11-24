@@ -14,12 +14,34 @@ In this phase you build **Mini Status Hub**, the app that later runs on the RKE2
 
 ```mermaid
 flowchart LR
-    B[Browser] -->|"/"| FE[frontend<br/>nginx :8080]
-    FE -->|"/api/*"| API[api<br/>FastAPI :8000]
-    API -->|"GET /stats<br/>POST /visit"| ST[stats<br/>FastAPI :8001]
-    ST -->|visitor counter| PG[(PostgreSQL<br/>StatefulSet)]
-    ST -->|"KV v2 read<br/>token / k8s auth"| BAO[OpenBao]
-    ST -.->|"list pods<br/>(in-cluster only)"| K8S[Kubernetes API]
+    user(["🌐 Browser<br/>localhost:8080"]):::person
+
+    subgraph DC["Docker Compose · laptop"]
+        fe["frontend<br/>nginx :8080"]:::app
+        api["api<br/>FastAPI :8000"]:::app
+        stats["stats<br/>FastAPI :8001"]:::app
+        pg[("PostgreSQL<br/>visitor counter")]:::app
+        bao["OpenBao (dev mode)<br/>project config"]:::secret
+    end
+    k8s["Kubernetes API<br/>(in-cluster only)"]:::infra
+
+    user -- "/" --> fe
+    fe -- "/api/*" --> api
+    api -- "GET /stats<br/>POST /visit" --> stats
+    stats -- "visitors" --> pg
+    stats -- "read config<br/>(token / k8s auth)" --> bao
+    stats -. "list pods" .-> k8s
+
+    style DC fill:#2496ED1A,stroke:#2496ED
+
+    classDef person   fill:#FFE0B2,stroke:#E65100,color:#1a1a1a
+    classDef github   fill:#C5CAE9,stroke:#283593,color:#1a1a1a
+    classDef dns      fill:#FFF59D,stroke:#F9A825,color:#1a1a1a
+    classDef infra    fill:#CFD8DC,stroke:#37474F,color:#1a1a1a
+    classDef edge     fill:#B2EBF2,stroke:#00838F,color:#1a1a1a
+    classDef platform fill:#D1C4E9,stroke:#4527A0,color:#1a1a1a
+    classDef secret   fill:#F8BBD0,stroke:#AD1457,color:#1a1a1a
+    classDef app      fill:#C8E6C9,stroke:#2E7D32,color:#1a1a1a
 ```
 
 ### How the stats service finds its data
