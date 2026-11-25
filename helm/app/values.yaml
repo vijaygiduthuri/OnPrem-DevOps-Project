@@ -10,7 +10,7 @@ image:
 
 frontend:
   image:
-    tag: "992c511"                           # replaced by CI
+    tag: "eae0484"                           # replaced by CI
   hpa:
     minReplicas: 2
     maxReplicas: 4
@@ -21,7 +21,7 @@ frontend:
 
 api:
   image:
-    tag: "992c511"                           # replaced by CI
+    tag: "eae0484"                           # replaced by CI
   hpa:
     minReplicas: 2
     maxReplicas: 4
@@ -32,7 +32,7 @@ api:
 
 stats:
   image:
-    tag: "992c511"                           # replaced by CI
+    tag: "eae0484"                           # replaced by CI
   replicas: 2
   resources:
     requests: { cpu: 50m, memory: 64Mi }
