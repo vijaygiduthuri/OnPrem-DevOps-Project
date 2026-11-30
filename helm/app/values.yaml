@@ -10,7 +10,7 @@ image:
 
 frontend:
   image:
-    tag: "ca38bed"                           # replaced by CI
+    tag: "ddcd575"                           # replaced by CI
   hpa:
     minReplicas: 2
     maxReplicas: 4
@@ -21,7 +21,7 @@ frontend:
 
 api:
   image:
-    tag: "ca38bed"                           # replaced by CI
+    tag: "ddcd575"                           # replaced by CI
   hpa:
     minReplicas: 2
     maxReplicas: 4
@@ -32,7 +32,7 @@ api:
 
 stats:
   image:
-    tag: "ca38bed"                           # replaced by CI
+    tag: "ddcd575"                           # replaced by CI
   replicas: 2
   resources:
     requests: { cpu: 50m, memory: 64Mi }
