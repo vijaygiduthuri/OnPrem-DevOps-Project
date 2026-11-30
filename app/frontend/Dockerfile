@@ -1,4 +1,4 @@
-# Static site: there is no build step, so a single stage is enough.
+## Static site: there is no build step, so a single stage is enough.
 # nginx-unprivileged runs as uid 101 and listens on 8080 (no root, no port 80).
 FROM nginxinc/nginx-unprivileged:1.30-alpine
 
